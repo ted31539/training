@@ -1,0 +1,20 @@
+{
+  "name": "@coach/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --env-file .env.dev",
+    "types": "wrangler types --env-file .env.e2e"
+  },
+  "dependencies": {
+    "@coach/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.3",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "wrangler": "4.176.0"
+  }
+}
