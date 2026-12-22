@@ -23,6 +23,16 @@ describe('/api/healthz', () => {
     const response = await get('/api/healthz?db=1', local, { 'X-Health-Token': 'wrong' });
     expect(response.status).toBe(401);
   });
+
+  test.each<[string, Record<string, string>, Record<string, string> | undefined]>([
+    ['token 不對', local, { 'X-Health-Token': 'wrong' }],
+    ['沒帶 X-Health-Token', local, undefined],
+    ['非 local 且沒設 HEALTH_TOKEN', { APP_ENV: 'production' }, { 'X-Health-Token': 'test-token' }],
+  ])('?db=1 %s 回 401 UNAUTHENTICATED', async (_, env, headers) => {
+    const response = await get('/api/healthz?db=1', env, headers);
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
+  });
 });
 
 describe('共同行為', () => {
