@@ -9,8 +9,8 @@ import type { AppContext } from '../types.ts';
  */
 export async function withDb<T>(c: Context<AppContext>, run: (db: NodePgDatabase) => Promise<T>): Promise<T> {
   const client = new pg.Client({ connectionString: c.env.HYPERDRIVE.connectionString });
-  await client.connect();
   try {
+    await client.connect();
     return await run(drizzle(client));
   } finally {
     c.executionCtx.waitUntil(client.end());
