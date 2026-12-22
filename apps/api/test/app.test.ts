@@ -19,6 +19,12 @@ describe('/api/healthz', () => {
     expect(await response.json()).toEqual({ ok: true });
   });
 
+  test('沒有 APP_ENV 這個 key 也只回 ok', async () => {
+    const response = await get('/api/healthz', {});
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+  });
+
   test('?db=1 的 token 不對回 401', async () => {
     const response = await get('/api/healthz?db=1', local, { 'X-Health-Token': 'wrong' });
     expect(response.status).toBe(401);
