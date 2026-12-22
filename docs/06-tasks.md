@@ -97,6 +97,8 @@ sandbox 實測紀錄（2026-12-23）：
 | `pnpm exec playwright install chromium webkit` | 下載網域可連；預設目錄 `~/.cache/ms-playwright` 唯讀（`EROFS ... __dirlock`）。改下載到暫存目錄可完成，但缺系統函式庫（待 `install-deps`） |
 | `wrangler dev` | 尚未實測（待 `apps/api`） |
 
+注意（依 Claude Code 的 sandbox 說明，尚未實測）：Linux 上每個 sandbox 指令有自己的網路空間，`localhost` 連不到 sandbox 外的服務。即使開放 Docker socket，容器裡的 Postgres 仍可能連不到，資料庫測試、`db:migrate`、`wrangler dev` 連資料庫、e2e 可能都得在 sandbox 外執行。
+
 Docker socket（2026-12-23 查官方文件）：Linux／WSL2 上 `sandbox.network.allowUnixSockets` 會被忽略，只能用 `allowAllUnixSockets: true`（會一併開放所有 Unix socket，含 Docker 與 WSL interop socket）或把 `docker` 放進 `excludedCommands`；Testcontainers 由 Node 行程連 socket，實測後兩者擇一並與使用者確認。目前 `.claude/settings.json` 兩者都未開。
 
 ### 階段 1：登入與共用元件
