@@ -1,0 +1,18 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# 供應鏈：避開發佈未滿 3 天的版本（單位：分鐘）
+minimumReleaseAge: 4320
+
+# 只有列在這裡且為 true 的套件可以執行 install script（pnpm 11 起以 allowBuilds 取代 onlyBuiltDependencies）
+allowBuilds:
+  esbuild: true
+  workerd: true
+  # testcontainers 的相依套件：原生加速用，不需要（明確拒絕）
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
+
+# store 放在 repo 內：Claude Code sandbox 只能寫工作目錄，sandbox 內外要用同一個 store
+storeDir: .pnpm-store

@@ -1,0 +1,40 @@
+{
+  "name": "coach-app",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "scripts": {
+    "predev": "node --import tsx scripts/ensure-local.ts",
+    "dev": "pnpm --parallel --filter \"./apps/*\" run dev",
+    "build": "pnpm --filter @coach/web run build",
+    "lint": "eslint . && node --import tsx scripts/check-workflows.ts",
+    "typecheck": "tsc -p packages/shared && tsc -p apps/api && tsc -p apps/web && tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "pree2e": "node --import tsx scripts/ensure-local.ts",
+    "e2e": "playwright test",
+    "predb:migrate": "node --import tsx scripts/ensure-local.ts",
+    "db:migrate": "node --import tsx scripts/with-db.ts --env local -- pnpm --filter @coach/api exec drizzle-kit migrate",
+    "db:generate": "pnpm --filter @coach/api exec drizzle-kit generate",
+    "db:seed": "node --import tsx scripts/with-db.ts --env local -- node --import tsx scripts/db-seed.ts",
+    "db:reset": "node --import tsx scripts/with-db.ts --env local -- node --import tsx scripts/db-reset.ts",
+    "logs": "pnpm --filter @coach/api exec wrangler tail",
+    "types": "pnpm --filter @coach/api run types",
+    "tunnel": "node --import tsx scripts/tunnel.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "drizzle-orm": "^0.45.4",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "pg": "^8.23.1",
+    "testcontainers": "^12.2.3",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

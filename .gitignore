@@ -17,3 +17,13 @@ apps/api/.env.tunnel
 
 # Claude Code 個人設定
 .claude/settings.local.json
+
+# pnpm store（見 pnpm-workspace.yaml）
+.pnpm-store/
+
+# Vite 的 tunnel 模式只放公開值，要 commit
+!apps/web/.env.tunnel
+
+# 產生物
+worker-configuration.d.ts
+e2e/screenshots/
