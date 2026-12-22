@@ -22,3 +22,12 @@ test('/api/healthz', async ({ request }) => {
   expect(response.status()).toBe(200);
   expect(await response.json()).toEqual({ ok: true, authMode: 'dev', varsProfile: 'e2e' });
 });
+
+test('wrangler dev 經 Hyperdrive 連得到本機資料庫', async ({ request }) => {
+  const response = await request.get('/api/healthz?db=1', {
+    headers: { 'X-Health-Token': 'e2e-only-health-token' },
+  });
+  expect(response.status()).toBe(200);
+  expect(response.headers()['x-build-id']).toBe('dev');
+  expect(await response.json()).toMatchObject({ db: true });
+});
