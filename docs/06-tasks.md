@@ -58,22 +58,44 @@
 每階段最後都要做完 P1〈每階段完成條件〉（測試通過、Opus 審查、有畫面時 Playwright 截圖與全新 context 畫面審查 PASS），並把本階段實作的端點補進 `04-api-spec.md`〈端點範例〉。
 
 ### 階段 0：專案骨架
-- [ ] **先做這項**：起草 `.claude/settings.json`（sandbox、denyRead、`permissions.deny`）→ **使用者逐行核准**
+- [x] **先做這項**：起草 `.claude/settings.json`（sandbox、denyRead、`permissions.deny`）→ **使用者逐行核准**
+  - 2026-12-23：使用者已核准並生效
 - [ ] pnpm monorepo（`apps/web`、`apps/api`、`packages/shared`）、TypeScript、ESLint（`react/no-danger` 為 error）、`onlyBuiltDependencies`（`esbuild`、`workerd`）、`minimumReleaseAge`
+  - 2026-12-23：根目錄設定、`packages/shared`、ESLint、`minimumReleaseAge`、`allowBuilds`（pnpm 12 以它取代 `onlyBuiltDependencies`）完成；`apps/web`、`apps/api` 未建（sandbox 內 `apps/` 唯讀，見下方）
 - [ ] Docker Compose（Postgres＋建立 `coach_e2e` 的 init script）
+  - 2026-12-23：`docker-compose.yml` 與 init script 已寫，`docker compose config` 通過；尚未啟動過（sandbox 連不到 Docker socket）
 - [ ] Drizzle 設定與 migrate 流程可執行（第一批資料表在階段 1）；`scripts/with-db.ts`（含 TTY、`git status` 與 `origin/main` 檢查）；`db:reset` 安全檢查
+  - 2026-12-23：`scripts/with-db.ts`、`db:reset` 安全檢查、seed 框架完成（單元測試通過）；Drizzle 設定與 migrate 待 `apps/api`
 - [ ] `apps/api` Hono app（`app.ts`／`index.ts` 分開）、wrangler.toml（頂層 hyperdrive 佔位、`[assets]`、`run_worker_first`、placement、`preview_urls = false`）、`/api/healthz`
 - [ ] 變數檔：`.env.dev.example`、`.env.e2e`（`VARS_PROFILE=e2e`、`TOKEN_MAC_KEY`、`HEALTH_TOKEN`、`LINE_LOGIN_CHANNEL_ID` 等測試值）、`.env.tunnel.example`、根目錄 `.env.example`、Vite 各 mode 的 `.env.*`；`vite.config` 檢查；`.gitignore` 含 `.dev.vars`
 - [ ] `APP_ENV`／`AUTH_MODE` 防護與 `c.var.now` middleware（`X-Dev-Now` 條件見 `05-architecture.md`〈B4〉）
 - [ ] Vitest＋Testcontainers（`coach_tpl` 範本庫、`test_${VITEST_POOL_ID}`、`DB_ENV=test`）
+  - 2026-12-23：設定與範本庫流程已寫；單元測試 26 個通過，資料庫測試尚未跑過（sandbox 連不到 Docker socket）
 - [ ] 鎖定 wrangler 版本並實測 `--env-file` 生效；healthz 在 local 回傳 `authMode`、`varsProfile`
 - [ ] Playwright 設定（`globalSetup` 檢查 `varsProfile=e2e`、`dev`／`built` × Chromium／WebKit、兩組 webServer、`DB_ENV=e2e`、登入 fixture 骨架、空 seed 框架、冒煙測試）→ **停下，請使用者執行 `pnpm exec playwright install-deps`**
-- [ ] `pnpm tunnel` 腳本骨架（cloudflared＋LIFF Endpoint 更新）
+  - 2026-12-23：設定、`globalSetup`、fixture、seed 框架、冒煙測試已寫，`playwright test --list` 列出 8 個；尚未實際執行（待 `apps/`、資料庫、`install-deps`）
+- [x] `pnpm tunnel` 腳本骨架（cloudflared＋LIFF Endpoint 更新）
+  - 2026-12-23：骨架完成（`scripts/tunnel.ts`），未實測；依賴 `apps/api`、`apps/web`
 - [ ] CI：PR 時跑 lint、Vitest、Playwright（service container Postgres、`permissions: {}`、Action 釘 SHA 並列出來源、Dependabot（actions、npm，含 cooldown）、檢查 workflow 不得使用 `pull_request_target`）
+  - 2026-12-23：workflow、Dependabot、workflow 檢查已寫，Action 已釘 SHA；尚未在 GitHub 上跑過，且依賴 `apps/`
 - [ ] 實測：sandbox 下 docker、Testcontainers、wrangler dev、Playwright 都能跑；不通的指令記錄在下方「sandbox 例外」
+  - 2026-12-23：部分完成，結果見下方紀錄
 - [ ] 實測：Claude Code 內 `git push`、`git credential fill`、`cat`／`docker run -v` 讀 GitHub token 全部失敗；**使用者**在 Windows 端走一次 bundle → fetch → push，確認測試 hook 沒有執行
+  - 2026-12-23：尚未執行
 
-sandbox 例外（在 sandbox 外執行的指令）：（實測後填）
+sandbox 例外（在 sandbox 外執行的指令）：（待使用者決定）
+
+sandbox 實測紀錄（2026-12-23）：
+
+| 指令／動作 | 結果 |
+|---|---|
+| `mkdir apps/api`（`apps/web` 同） | `mkdir: cannot create directory ‘apps/api’: Read-only file system`。`apps/` 尚不存在時，sandbox 為了保護 `apps/api/.env.tunnel`、`.dev.vars` 掛上唯讀佔位目錄（推測）。處理：使用者在 sandbox 外執行 `mkdir -p apps/api apps/web`，之後再確認 |
+| `docker version`、`docker compose up -d` | `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock` |
+| `pnpm test`（資料庫測試，Testcontainers） | `Error: Could not find a working container runtime strategy`；`pnpm test:unit` 通過 |
+| `tsx <腳本>` | `Error: listen EPERM: operation not permitted /tmp/claude-1000/tsx-1000/293.pipe`（Unix socket）。改用 `node --import tsx <腳本>` 後可執行，不需例外 |
+| `pnpm add`／`npm view` | 預設的快取與執行目錄唯讀（`ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK`、`EROFS`）；把 `XDG_*`、`npm_config_cache` 指到暫存目錄後可執行。pnpm store 改放 `.pnpm-store/`（`pnpm-workspace.yaml`） |
+| `pnpm exec playwright install chromium webkit` | 下載網域可連；預設目錄 `~/.cache/ms-playwright` 唯讀（`EROFS ... __dirlock`）。改下載到暫存目錄可完成，但缺系統函式庫（待 `install-deps`） |
+| `wrangler dev` | 尚未實測（待 `apps/api`） |
 
 Docker socket（2026-12-23 查官方文件）：Linux／WSL2 上 `sandbox.network.allowUnixSockets` 會被忽略，只能用 `allowAllUnixSockets: true`（會一併開放所有 Unix socket，含 Docker 與 WSL interop socket）或把 `docker` 放進 `excludedCommands`；Testcontainers 由 Node 行程連 socket，實測後兩者擇一並與使用者確認。目前 `.claude/settings.json` 兩者都未開。
 
