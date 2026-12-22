@@ -6,6 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { askSecret } from './lib/ask-secret.ts';
 import { readEnvFile } from './lib/env-file.ts';
 import { assertRemoteAllowed, assertTargetUrl, parseArgs, type DbTarget } from './lib/with-db-core.ts';
 
@@ -32,7 +33,7 @@ async function databaseUrl(target: DbTarget): Promise<string | undefined> {
       return readEnvFile(join(homedir(), '.config/coach/remote.env'))?.DATABASE_URL_DIRECT_STAGING;
     case 'production':
       // 正式連線字串不寫檔
-      return ask('貼上 admin_cli 連線字串：');
+      return askSecret('貼上 admin_cli 連線字串（不會顯示）：');
   }
 }
 
