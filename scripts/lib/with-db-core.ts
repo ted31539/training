@@ -1,3 +1,5 @@
+import { assertLocalUrl } from './db-safety.ts';
+
 export const DB_TARGETS = ['local', 'e2e', 'staging', 'production'] as const;
 export type DbTarget = (typeof DB_TARGETS)[number];
 
@@ -35,4 +37,9 @@ export async function assertRemoteAllowed(target: DbTarget, deps: GateDeps): Pro
   }
   const answer = await deps.ask(`即將操作 ${target} 資料庫，輸入環境名稱確認：`);
   if (answer.trim() !== target) throw new Error('名稱不符，中止');
+}
+
+/** local／e2e 的連線字串只能指向本機。 */
+export function assertTargetUrl(target: DbTarget, url: string): void {
+  if (target === 'local' || target === 'e2e') assertLocalUrl(url, `with-db --env ${target}`);
 }

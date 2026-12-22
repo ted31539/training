@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { readEnvFile } from './lib/env-file.ts';
-import { assertRemoteAllowed, parseArgs, type DbTarget } from './lib/with-db-core.ts';
+import { assertRemoteAllowed, assertTargetUrl, parseArgs, type DbTarget } from './lib/with-db-core.ts';
 
 const root = join(import.meta.dirname, '..');
 
@@ -44,6 +44,7 @@ await assertRemoteAllowed(target, {
 });
 const url = (await databaseUrl(target))?.trim();
 if (!url) throw new Error(`with-db：找不到 ${target} 的連線字串`);
+assertTargetUrl(target, url);
 
 const [program, ...args] = command;
 const result = spawnSync(program!, args, {
