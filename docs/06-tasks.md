@@ -60,28 +60,32 @@
 ### 階段 0：專案骨架
 - [x] **先做這項**：起草 `.claude/settings.json`（sandbox、denyRead、`permissions.deny`）→ **使用者逐行核准**
   - 2026-12-23：使用者已核准並生效
-- [ ] pnpm monorepo（`apps/web`、`apps/api`、`packages/shared`）、TypeScript、ESLint（`react/no-danger` 為 error）、`onlyBuiltDependencies`（`esbuild`、`workerd`）、`minimumReleaseAge`
-  - 2026-12-23：根目錄設定、`packages/shared`、ESLint、`minimumReleaseAge`、`allowBuilds`（pnpm 12 以它取代 `onlyBuiltDependencies`）完成；`apps/web`、`apps/api` 未建（sandbox 內 `apps/` 唯讀，見下方）
-- [ ] Docker Compose（Postgres＋建立 `coach_e2e` 的 init script）
-  - 2026-12-23：`docker-compose.yml` 與 init script 已寫，`docker compose config` 通過；尚未啟動過（sandbox 連不到 Docker socket）
-- [ ] Drizzle 設定與 migrate 流程可執行（第一批資料表在階段 1）；`scripts/with-db.ts`（含 TTY、`git status` 與 `origin/main` 檢查）；`db:reset` 安全檢查
-  - 2026-12-23：`scripts/with-db.ts`、`db:reset` 安全檢查、seed 框架完成（單元測試通過）；Drizzle 設定與 migrate 待 `apps/api`
-- [ ] `apps/api` Hono app（`app.ts`／`index.ts` 分開）、wrangler.toml（頂層 hyperdrive 佔位、`[assets]`、`run_worker_first`、placement、`preview_urls = false`）、`/api/healthz`
-- [ ] 變數檔：`.env.dev.example`、`.env.e2e`（`VARS_PROFILE=e2e`、`TOKEN_MAC_KEY`、`HEALTH_TOKEN`、`LINE_LOGIN_CHANNEL_ID` 等測試值）、`.env.tunnel.example`、根目錄 `.env.example`、Vite 各 mode 的 `.env.*`；`vite.config` 檢查；`.gitignore` 含 `.dev.vars`
-- [ ] `APP_ENV`／`AUTH_MODE` 防護與 `c.var.now` middleware（`X-Dev-Now` 條件見 `05-architecture.md`〈B4〉）
-- [ ] Vitest＋Testcontainers（`coach_tpl` 範本庫、`test_${VITEST_POOL_ID}`、`DB_ENV=test`）
-  - 2026-12-23：設定與範本庫流程已寫；單元測試 26 個通過，資料庫測試尚未跑過（sandbox 連不到 Docker socket）
-- [ ] 鎖定 wrangler 版本並實測 `--env-file` 生效；healthz 在 local 回傳 `authMode`、`varsProfile`
-- [ ] Playwright 設定（`globalSetup` 檢查 `varsProfile=e2e`、`dev`／`built` × Chromium／WebKit、兩組 webServer、`DB_ENV=e2e`、登入 fixture 骨架、空 seed 框架、冒煙測試）→ **停下，請使用者執行 `pnpm exec playwright install-deps`**
-  - 2026-12-23：設定、`globalSetup`、fixture、seed 框架、冒煙測試已寫，`playwright test --list` 列出 8 個；尚未實際執行（待 `apps/`、資料庫、`install-deps`）
+- [x] pnpm monorepo（`apps/web`、`apps/api`、`packages/shared`）、TypeScript、ESLint（`react/no-danger` 為 error）、`onlyBuiltDependencies`（`esbuild`、`workerd`）、`minimumReleaseAge`
+  - 2026-12-23：完成；`pnpm lint`、`pnpm typecheck`（含 `wrangler types`）、`pnpm install --frozen-lockfile` 通過；`onlyBuiltDependencies` 在 pnpm 12 為 `allowBuilds`
+- [x] Docker Compose（Postgres＋建立 `coach_e2e` 的 init script）
+  - 2026-12-23：`docker compose up -d` 成功（Postgres 17.12，init script 建立 `coach_e2e`）。第一次啟動要等初始化完成（數秒）才能 migrate
+- [x] Drizzle 設定與 migrate 流程可執行（第一批資料表在階段 1）；`scripts/with-db.ts`（含 TTY、`git status` 與 `origin/main` 檢查）；`db:reset` 安全檢查
+  - 2026-12-23：`pnpm db:migrate`、`db:seed`（空框架）、`db:reset` 在本機執行成功；`0000_init` 只有 `SELECT 1`，用來驗證流程。`with-db` 的遠端檢查只有單元測試，未對遠端執行
+- [x] `apps/api` Hono app（`app.ts`／`index.ts` 分開）、wrangler.toml（頂層 hyperdrive 佔位、`[assets]`、`run_worker_first`、placement、`preview_urls = false`）、`/api/healthz`
+  - 2026-12-23：完成，另有 `/api/healthz?db=1`（帶 `X-Health-Token`）供驗證資料庫連線；安全 header、`bodyLimit`、錯誤碼中介層在階段 1
+- [x] 變數檔：`.env.dev.example`、`.env.e2e`（`VARS_PROFILE=e2e`、`TOKEN_MAC_KEY`、`HEALTH_TOKEN`、`LINE_LOGIN_CHANNEL_ID` 等測試值）、`.env.tunnel.example`、根目錄 `.env.example`、Vite 各 mode 的 `.env.*`；`vite.config` 檢查；`.gitignore` 含 `.dev.vars`
+  - 2026-12-23：完成；`.env.staging`／`.env.production` 的 `VITE_LIFF_ID` 等階段 5 填、本地 `VITE_LIFF_ID` 階段 1 填；`vite.config` 檢查有單元測試
+- [x] `APP_ENV`／`AUTH_MODE` 防護與 `c.var.now` middleware（`X-Dev-Now` 條件見 `05-architecture.md`〈B4〉）
+  - 2026-12-23：完成，單元測試涵蓋非 local 拒絕 `AUTH_MODE=dev`、忽略 `X-Dev-Now`；開發登入的 hostname 檢查（`isDevAuthAllowed`）階段 1 的 `/auth/line` 使用
+- [x] Vitest＋Testcontainers（`coach_tpl` 範本庫、`test_${VITEST_POOL_ID}`、`DB_ENV=test`）
+  - 2026-12-23：`pnpm test` 7 個檔案、57 個測試全過（含 Testcontainers 的 2 個資料庫測試）
+- [x] 鎖定 wrangler 版本並實測 `--env-file` 生效；healthz 在 local 回傳 `authMode`、`varsProfile`
+  - 2026-12-23：wrangler 4.176.0；`--env-file` 生效（e2e 的 healthz 回 `varsProfile=e2e`、`pnpm dev` 顯示讀 `.env.dev`）。`compatibility_date` 用 `2026-12-22`：Cloudflare 以 UTC 判斷，開工時 UTC 尚未到 12-23，寫 12-23 會啟動失敗
+- [x] Playwright 設定（`globalSetup` 檢查 `varsProfile=e2e`、`dev`／`built` × Chromium／WebKit、兩組 webServer、`DB_ENV=e2e`、登入 fixture 骨架、空 seed 框架、冒煙測試）→ **停下，請使用者執行 `pnpm exec playwright install-deps`**
+  - 2026-12-23：使用者已執行 `install-deps`；`pnpm e2e` 12 個冒煙測試全過（`dev`／`built` × Chromium／WebKit）
 - [x] `pnpm tunnel` 腳本骨架（cloudflared＋LIFF Endpoint 更新）
   - 2026-12-23：骨架完成（`scripts/tunnel.ts`），未實測；依賴 `apps/api`、`apps/web`
 - [ ] CI：PR 時跑 lint、Vitest、Playwright（service container Postgres、`permissions: {}`、Action 釘 SHA 並列出來源、Dependabot（actions、npm，含 cooldown）、檢查 workflow 不得使用 `pull_request_target`）
-  - 2026-12-23：workflow、Dependabot、workflow 檢查已寫，Action 已釘 SHA；尚未在 GitHub 上跑過，且依賴 `apps/`
-- [ ] 實測：sandbox 下 docker、Testcontainers、wrangler dev、Playwright 都能跑；不通的指令記錄在下方「sandbox 例外」
-  - 2026-12-23：部分完成，結果見下方紀錄
+  - 2026-12-23：workflow、Dependabot、workflow 檢查已寫，Action 已釘 SHA；本機各步驟通過，尚未在 GitHub 上跑過（需 push 與開 PR，使用者執行）
+- [x] 實測：sandbox 下 docker、Testcontainers、wrangler dev、Playwright 都能跑；不通的指令記錄在下方「sandbox 例外」
+  - 2026-12-23：完成，結果與例外見下方
 - [ ] 實測：Claude Code 內 `git push`、`git credential fill`、`cat`／`docker run -v` 讀 GitHub token 全部失敗；**使用者**在 Windows 端走一次 bundle → fetch → push，確認測試 hook 沒有執行
-  - 2026-12-23：尚未執行
+  - 2026-12-23：`git credential fill`（github.com）回 `fatal: could not read Username ... terminal prompts disabled`，拿不到憑證；repo 的 `credential.helper` 為空、remote 不帶憑證；開工前已確認 WSL 內沒有 GitHub 憑證。尚未做：`git push` 到測試分支、`cat`／`docker run -v` 讀 token、Windows 端 bundle → fetch → push 與測試 hook
 
 sandbox 例外（在 sandbox 外執行的指令；2026-12-23 使用者決定用 `excludedCommands` 排除，不開 `allowAllUnixSockets`；設定在 `.claude/settings.local.json`，不進 git）：`docker *`、`pnpm test *`、`pnpm e2e *`、`pnpm dev *`、`pnpm db:migrate *`、`pnpm db:seed *`、`pnpm db:reset *`（沒有 ` *` 的寫法只比對完全相同、不帶參數的指令；整行指令都符合才會排除，含 `cd`、`&&` 串接其他指令、重新導向時仍在 sandbox 內，所以這些指令要單獨一行執行；2026-12-23 實測 `docker ps` 可在 sandbox 外執行）。原因：Docker socket 在 sandbox 內被封鎖，且 sandbox 內每個指令有獨立網路，連不到本機 Postgres 與 `wrangler dev`。這些指令不受 denyRead 保護，執行時 `~/.config/coach/` 的機密檔須為空，WSL 內不得有 GitHub 憑證
 
@@ -95,9 +99,12 @@ sandbox 實測紀錄（2026-12-23）：
 | `tsx <腳本>` | `Error: listen EPERM: operation not permitted /tmp/claude-1000/tsx-1000/293.pipe`（Unix socket）。改用 `node --import tsx <腳本>` 後可執行，不需例外 |
 | `pnpm add`／`npm view` | 預設的快取與執行目錄唯讀（`ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK`、`EROFS`）；把 `XDG_*`、`npm_config_cache` 指到暫存目錄後可執行。pnpm store 改放 `.pnpm-store/`（`pnpm-workspace.yaml`） |
 | `pnpm exec playwright install chromium webkit` | 下載網域可連；預設目錄 `~/.cache/ms-playwright` 唯讀（`EROFS ... __dirlock`）。改下載到暫存目錄可完成，但缺系統函式庫（待 `install-deps`） |
-| `wrangler dev` | 尚未實測（待 `apps/api`） |
+| `wrangler dev`（經 `pnpm dev`、`pnpm e2e`，sandbox 外） | 正常；`pnpm dev` 的 api 在 8787、web 在 5173 |
+| `docker compose up -d`、`pnpm test`、`pnpm e2e`、`pnpm db:migrate`／`db:seed`／`db:reset`（單獨一行，sandbox 外） | 全部可執行 |
+| `pnpm install`／`add`（sandbox 內） | 除 `XDG_*`、`npm_config_cache` 外，`XDG_RUNTIME_DIR` 也要指到暫存目錄，否則 `ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK` |
+| `pnpm lint`、`typecheck`、`test:unit`、`build`（sandbox 內） | 可執行；wrangler 嘗試連 `api.github.com`、`sparrow.cloudflare.com`、`workers.cloudflare.com` 被擋，不影響結果（不需加進允許清單） |
 
-注意（依 Claude Code 的 sandbox 說明，尚未實測）：Linux 上每個 sandbox 指令有自己的網路空間，`localhost` 連不到 sandbox 外的服務。即使開放 Docker socket，容器裡的 Postgres 仍可能連不到，資料庫測試、`db:migrate`、`wrangler dev` 連資料庫、e2e 可能都得在 sandbox 外執行。
+注意（依 Claude Code 的 sandbox 說明）：Linux 上每個 sandbox 指令有自己的網路空間，`localhost` 連不到 sandbox 外的服務，所以資料庫測試、`db:migrate`、`wrangler dev`、e2e 都在 sandbox 外執行。
 
 Docker socket（2026-12-23 查官方文件）：Linux／WSL2 上 `sandbox.network.allowUnixSockets` 會被忽略，只能用 `allowAllUnixSockets: true`（會一併開放所有 Unix socket，含 Docker 與 WSL interop socket）或把 `docker` 放進 `excludedCommands`；Testcontainers 由 Node 行程連 socket，實測後兩者擇一並與使用者確認。目前 `.claude/settings.json` 兩者都未開。
 
