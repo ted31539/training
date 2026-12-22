@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // 本機也不允許 .only（見 CLAUDE.md〈規範〉保護測試）
+    allowOnly: false,
     projects: [
       {
         test: {

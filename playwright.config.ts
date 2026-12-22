@@ -22,7 +22,8 @@ export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
   workers: 1,
-  forbidOnly: Boolean(process.env.CI),
+  // 本機也不允許 .only（見 CLAUDE.md〈規範〉保護測試）
+  forbidOnly: true,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { timezoneId: 'Asia/Taipei', locale: 'zh-TW', trace: 'retain-on-failure' },
   projects: [
