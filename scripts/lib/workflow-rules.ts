@@ -11,6 +11,10 @@ export function checkWorkflow(source: string): string[] {
   if (!lines.some((line) => /^permissions:\s*\{\}\s*$/.test(line))) {
     problems.push('頂層必須是 permissions: {}');
   }
+  // 05-architecture.md 沒有列任何可開寫入權限的例外，所以任何一層都擋
+  if (lines.some((line) => /:\s*["']?write\b|\bwrite-all\b/.test(line))) {
+    problems.push('不得開 write 權限');
+  }
   for (const line of lines) {
     const uses = /^\s*(?:-\s*)?uses:\s*(\S+)/.exec(line)?.[1];
     if (uses && !uses.startsWith('./') && !/@[0-9a-f]{40}$/.test(uses)) {
