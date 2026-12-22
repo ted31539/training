@@ -83,7 +83,7 @@
 - [ ] 實測：Claude Code 內 `git push`、`git credential fill`、`cat`／`docker run -v` 讀 GitHub token 全部失敗；**使用者**在 Windows 端走一次 bundle → fetch → push，確認測試 hook 沒有執行
   - 2026-12-23：尚未執行
 
-sandbox 例外（在 sandbox 外執行的指令）：（待使用者決定）
+sandbox 例外（在 sandbox 外執行的指令；2026-12-23 使用者決定用 `excludedCommands` 排除，不開 `allowAllUnixSockets`）：`docker`、`pnpm test`、`pnpm e2e`、`pnpm db:*`、`pnpm dev`。原因：Docker socket 在 sandbox 內被封鎖，且 sandbox 內每個指令有獨立網路，連不到本機 Postgres 與 `wrangler dev`。這些指令不受 denyRead 保護，執行時 `~/.config/coach/` 的機密檔須為空，WSL 內不得有 GitHub 憑證
 
 sandbox 實測紀錄（2026-12-23）：
 
