@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.wrangler/
+*.log
+
+# 本機變數檔（不 commit；.env.e2e 只放測試值，要 commit）
+.env
+.env.dev
+.env.tunnel
+apps/api/.env.dev
+apps/api/.env.tunnel
+.dev.vars
+**/.dev.vars
+
+# Claude Code 個人設定
+.claude/settings.local.json

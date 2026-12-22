@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": false,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [],
+    "filesystem": {
+      "denyRead": [
+        "~/.git-credentials",
+        "~/.config/gh/**",
+        "~/.ssh/**",
+        "~/.wrangler/**",
+        "~/.config/.wrangler/**",
+        "~/.config/coach/**",
+        "./apps/api/.env.tunnel",
+        "//mnt/**"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "playwright.azureedge.net",
+        "playwright.download.prss.microsoft.com",
+        "cdn.playwright.dev",
+        "localhost"
+      ],
+      "allowLocalBinding": true
+    }
+  },
+  "permissions": {
+    "deny": [
+      "Bash(wrangler deploy*)",
+      "Bash(wrangler secret*)",
+      "Bash(*--env production*)",
+      "Bash(*--env staging*)",
+      "Bash(gh pr merge*)",
+      "Bash(git push*main*)",
+      "Bash(gh api*)",
+      "Bash(gh workflow*)",
+      "Bash(gh run*)",
+      "Bash(gh secret*)",
+      "Bash(gh variable*)",
+      "Bash(gh repo*)",
+      "Bash(pnpm deploy*)",
+      "Read(~/.git-credentials)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.wrangler/**)",
+      "Read(~/.config/.wrangler/**)",
+      "Read(~/.config/coach/**)",
+      "Read(./apps/api/.env.tunnel)",
+      "Read(./apps/api/.dev.vars)",
+      "Edit(./apps/api/.dev.vars)",
+      "Write(./apps/api/.dev.vars)",
+      "Read(//mnt/**)"
+    ]
+  }
+}
