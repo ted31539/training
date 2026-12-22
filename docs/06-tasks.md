@@ -3,11 +3,18 @@
 ## P1. 開發階段（附學到的後端觀念、建議模型）
 模型：Sonnet 5.5 ＝ 照規格寫一般程式；Opus 5.5 ＝ 核心邏輯、設計、審查、解釋觀念；Fable 5.2 ＝ Opus 調高 effort 仍卡住時才用。每階段完成後用 Opus 5.5 審查。切換用 `/model`、`/effort`。
 
-**階段 5 延後時**：6～9 照常在本地進行，「部署前必過」的 CI 檢查等階段 5 才接上
+**階段 5 延後時**：6～9 照常在本地進行，「部署前必過」的 CI 檢查等階段 5 才接上；PR 時跑的 CI 從階段 1 起就列入完成條件（見下方〈每階段完成條件〉）
 
 **正式使用時機（2026-12-22 使用者決定）**：階段 6（斷線同步）完成前不開始正式使用。階段 5 可以先部署，但在階段 6 完成前教練不在 App 實際記錄（階段 4 的紀錄頁 outbox 只存在記憶體，重新整理或斷線時未送出的修改會遺失，見 `05-architecture.md`〈B8. 斷線同步〉〈分層〉）
 
-**每階段完成條件**：單元／整合測試通過；docs/07-test-plan.md 中「最早可執行階段」≤ 本階段的驗收條件，都有自動化測試（標「手動」者——LINE 內 IndexedDB、真機、桌機實際 Google 授權——改以使用者確認並記錄在 docs/06-tasks.md）；有畫面的階段，該階段畫面的 Playwright 測試通過（含 390×844 截圖）；Opus 5.5 審查程式；有畫面的階段另找**全新 context** 對照草圖審查畫面（見 P2〈畫面審查〉），沒過就改、改完再審，通過才進下一階段
+**每階段完成條件**（2026-12-23 使用者核准驗證流程審查 G1～G10 後改寫）：
+- commit 前由 Claude Code `PreToolUse` hook 自動執行 `pnpm lint`、`pnpm typecheck`、`pnpm test:unit`，失敗會擋下 commit（hook 寫在 `.claude/settings.json`，經使用者逐行核准後生效；hook 在 sandbox 外執行，前提同下方〈sandbox 例外〉）
+- 單元／整合測試通過（`pnpm test`）
+- `pnpm check:acceptance <N>` 通過：docs/07-test-plan.md 中「最早可執行階段」≤ 本階段的驗收條件，都有以代號開頭的自動化測試（標「手動」者——LINE 內 IndexedDB、真機、桌機實際 Google 授權——改以使用者確認並記錄在 docs/06-tasks.md）
+- 有畫面的階段，該階段畫面的 Playwright 測試通過（含 390×844 截圖）
+- 子 session 回報與總代理重跑依下方〈派工與回報規則〉
+- Opus 5.5 程式審查（見 `07-test-plan.md`〈P2. 測試要求〉〈程式審查（全新 context）〉與根目錄 `REVIEW.md`）；有畫面的階段另找**全新 context** 對照草圖審查畫面（見 P2〈畫面審查〉）；必修項修完並重審通過，才進下一階段（「建議」項交給使用者決定，不擋進度）
+- 從階段 1 起：使用者以 bundle 流程 push 到 `stage-N` 分支並開 PR（不必合併），CI 全綠才算完成；階段 0 的 CI 在首次 push 時驗證
 
 **審查強度（2026-12-21 使用者決定）**：低風險階段 0、9 放寬——自動測試與 Playwright 截圖照常，Opus 審查改為一次快速審查，不另做全新 context 畫面審查（留到階段 10 一併審）；其餘階段照上方完整條件，其中 1（登入、權限）、3（扣堂）、6（斷線同步）從嚴審查
 
@@ -24,6 +31,24 @@
 | 8 | Google Calendar（Should；約 3 段：授權流程、寫入主日曆、讀忙碌時段，見 B9）；本地完成條件：假 Google 的 Playwright 測試＋桌機 localhost 實際授權一次；真機授權待測試環境 | 設定的 Google 部分、連結流程 | OAuth、PKCE、外部 API 失敗處理、加密 | Opus |
 | 9 | 本期統計（Should） | 本期統計 | 時區與期別計算 | Sonnet |
 | 10 | 全面驗收：跑完整 Playwright 套件（含 A7 全部驗收條件、課後流程、學員端、斷線）；找**全新 context** 對照草圖做全部畫面審查與規格一致性審查，沒過就改、改完再審到通過 | 全部 | 端對端測試、回歸測試 | Opus |
+
+### 派工與回報規則
+- 派工 prompt 必附：起點 commit SHA、本段範圍（引用本檔任務項目）、範圍限制句「做完並檢查後就停下回報，不加沒要求的功能、檔案、抽象；有想法寫在回報最後」。給 Sonnet 的另加驗證段落「改程式就要跑真的檢查；指令沒啟動不算通過；不能跑的寫出哪項沒跑、為什麼」，effort 設 `medium` 以上；給 Opus 不加額外的自我檢查指示（避免過度驗證）
+- 子 session 開工先跑 `pnpm test:unit` 與 `pnpm test`，確認起點是綠燈；不是綠燈就先回報，不開始寫
+- 子 session 回報必須附：
+  - 起點 SHA 與 `git log --oneline <起點>..HEAD`
+  - 每個驗證指令的**原始輸出末段與 exit code**：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm check:acceptance <N>`、`pnpm check:tests <起點>`、有畫面時 `pnpm e2e`
+  - 沒跑的指令寫原因，不得寫「已通過」
+  - 規格修改（`docs/02`、`03`、`04`、`07`）的 commit 與章節、所有測試修改，逐條列出
+- 總代理收到後自己重跑 `pnpm test`（有畫面時加 `pnpm e2e`），審查者依 07〈程式審查（全新 context）〉自己重跑；兩者都不採信摘要，結果與回報不一致就退回
+- 警訊，立即停下並告知使用者：同一錯誤反覆修不好、做了沒要求的功能、刪除或停用測試、改規格遷就實作
+
+### 派工粒度
+- 從嚴審查的階段 1、3、6 拆成 2～3 段子 session，每段各自回報與程式審查，每段開工先跑測試（見上）。建議切法：
+  - 階段 1：後端登入與權限（資料表、`/auth/*`、`/me`、middleware、CLI）→ 前端 API client 與登入流程 → 設計 token、共用元件與畫面
+  - 階段 3：`packages/shared/rules`（`allocate`、狀態機、合扣）→ 設定、方案、課堂、扣堂 API → 前端畫面
+  - 階段 6：Dexie store 與 outbox 持久化 → 上傳排程、退避、衝突與失敗處理 → 前端提示與 `built` 斷線 e2e
+- 其他階段可用一個子 session，同樣遵守開工先跑測試與回報規則
 
 ## 開工前提
 
@@ -55,7 +80,16 @@
 各階段開工前，Claude 依 `09-ui-flows.md`〈待補草圖〉把該階段的頁面補到畫布並經使用者確認。
 
 ## 各階段任務
-每階段最後都要做完 P1〈每階段完成條件〉（測試通過、Opus 審查、有畫面時 Playwright 截圖與全新 context 畫面審查 PASS），並把本階段實作的端點補進 `04-api-spec.md`〈端點範例〉。
+每階段最後都要做完 P1〈每階段完成條件〉（測試與 `check:acceptance` 通過、Opus 程式審查必修項清零、有畫面時 Playwright 截圖與全新 context 畫面審查 PASS、階段 1 起 `stage-N` PR 的 CI 全綠），並把本階段實作的端點補進 `04-api-spec.md`〈端點範例〉。
+
+### 測試先行
+- 業務規則（`packages/shared/rules`）、API 端點、斷線同步（outbox、`/coach/sync`、Dexie）：先依 `07-test-plan.md`〈各 Must 驗收條件〉與〈P2. 測試要求〉寫失敗測試（標題以代號開頭），單獨一個 `test:` commit，commit 訊息附失敗輸出末段；再寫實作讓它變綠。紅燈 commit 可附只丟出「未實作」的 stub，讓 lint、typecheck 通過
+- 畫面、原型（紀錄頁原型、手勢 spike）、骨架不適用，照現行 Playwright＋截圖
+- 階段 1、3、6 的核心測試由另一個**只讀 docs、不看實作**的 session 先撰寫並 commit 紅燈；實作 session 只能新增測試，不得刪改這些測試，認為測試錯了就停下回報（見 `CLAUDE.md`〈規範〉）。核心測試：
+  - 階段 1：登入與授權（身分選擇 403、`/auth/line` 直接回 session 的各情況、跨教練 404、學員呼叫教練 API 403、測試後門、學員身分回應不含 `lineUserId`）
+  - 階段 3：`allocate`、狀態機、合扣（P2 扣堂清單與 A7 範例）
+  - 階段 6：sync 與 outbox（P2〈同步〉、〈前端純邏輯單元測試〉的 outbox 與 Dexie）
+- 〔待決定〕hook 啟用後，commit 前的 `pnpm test:unit` 會擋下紅燈 commit（`*.db.test.ts` 不在 `test:unit`，不受影響）。處理方式待使用者決定後更新本節
 
 ### 階段 0：專案骨架
 - [x] **先做這項**：起草 `.claude/settings.json`（sandbox、denyRead、`permissions.deny`）→ **使用者逐行核准**
@@ -87,7 +121,7 @@
 - [ ] 實測：Claude Code 內 `git push`、`git credential fill`、`cat`／`docker run -v` 讀 GitHub token 全部失敗；**使用者**在 Windows 端走一次 bundle → fetch → push，確認測試 hook 沒有執行
   - 2026-12-23：`git credential fill`（github.com）回 `fatal: could not read Username ... terminal prompts disabled`，拿不到憑證；repo 的 `credential.helper` 為空、remote 不帶憑證；開工前已確認 WSL 內沒有 GitHub 憑證。尚未做：`git push` 到測試分支、`cat`／`docker run -v` 讀 token、Windows 端 bundle → fetch → push 與測試 hook
 
-sandbox 例外（在 sandbox 外執行的指令；2026-12-23 使用者決定用 `excludedCommands` 排除，不開 `allowAllUnixSockets`；設定在 `.claude/settings.local.json`，不進 git）：`docker *`、`pnpm test *`、`pnpm e2e *`、`pnpm dev *`、`pnpm db:migrate *`、`pnpm db:seed *`、`pnpm db:reset *`（沒有 ` *` 的寫法只比對完全相同、不帶參數的指令；整行指令都符合才會排除，含 `cd`、`&&` 串接其他指令、重新導向時仍在 sandbox 內，所以這些指令要單獨一行執行；2026-12-23 實測 `docker ps` 可在 sandbox 外執行）。原因：Docker socket 在 sandbox 內被封鎖，且 sandbox 內每個指令有獨立網路，連不到本機 Postgres 與 `wrangler dev`。這些指令不受 denyRead 保護，執行時 `~/.config/coach/` 的機密檔須為空，WSL 內不得有 GitHub 憑證
+sandbox 例外（在 sandbox 外執行的指令；2026-12-23 使用者決定用 `excludedCommands` 排除，不開 `allowAllUnixSockets`；設定在 `.claude/settings.local.json`，不進 git）：`docker *`、`pnpm test *`、`pnpm e2e *`、`pnpm dev *`、`pnpm db:migrate *`、`pnpm db:seed *`、`pnpm db:reset *`（沒有 ` *` 的寫法只比對完全相同、不帶參數的指令；整行指令都符合才會排除，含 `cd`、`&&` 串接其他指令、重新導向時仍在 sandbox 內，所以這些指令要單獨一行執行；2026-12-23 實測 `docker ps` 可在 sandbox 外執行）。原因：Docker socket 在 sandbox 內被封鎖，且 sandbox 內每個指令有獨立網路，連不到本機 Postgres 與 `wrangler dev`。這些指令不受 denyRead 保護，執行時 `~/.config/coach/` 的機密檔須為空，WSL 內不得有 GitHub 憑證。Claude Code 的 command hook（commit 前的 `pnpm lint`、`pnpm typecheck`、`pnpm test:unit`）同樣在 sandbox 外執行，前提相同
 
 sandbox 實測紀錄（2026-12-23）：
 
@@ -109,6 +143,7 @@ sandbox 實測紀錄（2026-12-23）：
 Docker socket（2026-12-23 查官方文件）：Linux／WSL2 上 `sandbox.network.allowUnixSockets` 會被忽略，只能用 `allowAllUnixSockets: true`（會一併開放所有 Unix socket，含 Docker 與 WSL interop socket）或把 `docker` 放進 `excludedCommands`；Testcontainers 由 Node 行程連 socket，實測後兩者擇一並與使用者確認。目前 `.claude/settings.json` 兩者都未開。
 
 ### 階段 1：登入與共用元件
+- [ ] 核心測試（另一個只讀 docs 的 session 撰寫並 commit 紅燈，見〈測試先行〉）
 - [ ] 資料表：`line_users`、`coaches`、`students`、`auth_sessions`、`login_tickets`（含複合外鍵與唯一約束）
 - [ ] `POST /auth/line`（LINE 驗證與開發登入）、`/auth/select`（伺服器重新核對身分）、`/auth/logout`、`GET /me`（`lineSubHash`）；HMAC token；session 滑動延長與 90 天上限
 - [ ] 預設拒絕、角色 middleware、`ctx.auth`、多租戶 repository 規範；錯誤 middleware 與錯誤碼
@@ -132,6 +167,7 @@ Docker socket（2026-12-23 查官方文件）：Linux／WSL2 上 `sandbox.networ
 - [ ] 測試：邀請各情況、帳號失效、學員端資料範圍、大頭貼退回
 
 ### 階段 3：方案、課堂、扣堂
+- [ ] 核心測試（另一個只讀 docs 的 session 撰寫並 commit 紅燈，見〈測試先行〉）
 - [ ] `packages/shared/rules`：扣堂 `allocate`、狀態機、合扣判斷（P2 列出的單元測試）
 - [ ] 設定、學員組（含 `GET /coach/groups/:id`）、方案、餘額；課堂、預約、狀態、請假扣堂、override、改扣法、團課成員、next-draft、重疊與補登提醒
 - [ ] 前端：今日、課表、新增課堂、課堂詳細、學員組詳細、新增方案、設定（課程時長）、學員列表與詳細的堂數區塊
@@ -157,6 +193,7 @@ Docker socket（2026-12-23 查官方文件）：Linux／WSL2 上 `sandbox.networ
 
 ### 階段 6：斷線同步
 - [ ] 與使用者確認 `05-architecture.md`〈B8〉草案
+- [ ] 核心測試（另一個只讀 docs 的 session 撰寫並 commit 紅燈，見〈測試先行〉）
 - [ ] 把階段 4 的記憶體 store 與 outbox 換成 Dexie（從 `db.version(1)` 定義全部 store）；上傳排程（App 啟動、`online`、回到前景、每 15 秒）、退避、衝突與失敗處理、需網路操作前清空佇列；本機舊版 mutation 的版本轉換
 - [ ] 前端：待同步／離線提示、完成課程同步中
 - [ ] 測試：同步各情況（P2）、`built` 斷線 e2e、Dexie 升級與 outbox 持久化的前端純邏輯單元測試（`fake-indexeddb`）
