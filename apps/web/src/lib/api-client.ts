@@ -46,7 +46,7 @@ export class ApiError extends Error {
 export type ApiRequest = <T>(path: string, options?: RequestOptions) => Promise<T>;
 
 export function createApiClient(deps: ApiClientDeps): ApiRequest {
-  const { fetch, currentSession, relogin, onLoginFailed, onServerBuild, sendDevNow } = deps;
+  const { fetch, currentSession, canRelogin, relogin, onLoginFailed, onServerBuild, sendDevNow } = deps;
   /** 進行中的重新登入；同時收到 401 的請求共用同一次。 */
   let renewal: Promise<Session | undefined> | undefined;
   /** 每個 App 生命週期最多自動重新登入 1 次。 */
@@ -72,6 +72,7 @@ export function createApiClient(deps: ApiClientDeps): ApiRequest {
   async function renew(expired: Session, error: ApiError): Promise<Session | undefined> {
     let next = currentSession();
     if (next?.token === expired.token) {
+      if (!canRelogin()) return undefined;
       if (!renewal) {
         if (renewalUsed) {
           onLoginFailed(error);
@@ -101,7 +102,7 @@ export function createApiClient(deps: ApiClientDeps): ApiRequest {
     const retried = await send(path, options, renewed.token);
     if (retried.ok) return readBody<T>(retried);
     const retryError = await toApiError(retried);
-    if (retryError.status === 401) onLoginFailed(retryError);
+    if (retryError.status === 401 && canRelogin()) onLoginFailed(retryError);
     throw retryError;
   };
 }
@@ -115,9 +116,13 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, code, message, details);
 }
 
-/** 登入流程中顯示給使用者的錯誤文字。 */
-export function loginErrorMessage(error: unknown): string {
-  if (!(error instanceof ApiError) || error.status === 401) return '無法登入，請稍後再開啟';
+/** 顯示給使用者的錯誤文字（見 05-architecture.md〈B10. 錯誤處理與日誌〉）。 */
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return '無法連線，請稍後再試';
   const requestId = error.details?.requestId;
   return requestId ? `發生錯誤（代碼 ${requestId}）` : error.message;
 }
+
+/** 登入流程中的錯誤文字：沒有代碼可查的失敗一律用同一句。 */
+export const loginErrorMessage = (error: unknown): string =>
+  !(error instanceof ApiError) || error.status === 401 ? '無法登入，請稍後再開啟' : errorMessage(error);

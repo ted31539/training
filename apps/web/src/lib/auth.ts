@@ -33,6 +33,8 @@ export interface AuthDeps {
   credential(): { idToken: string } | { devUser: unknown };
   request: ApiRequest;
   fetchMe(): Promise<MeResponse>;
+  /** 登入動作執行期間登記為進行中（見 activity.ts）。 */
+  track<T>(run: () => Promise<T>): Promise<T>;
   /** 清除這個身分留在本機的資料（TanStack Query 快取；階段 6 加上 IndexedDB）。 */
   clearLocalData(): void;
   window: {
@@ -50,7 +52,7 @@ async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export function createAuth({ liff, liffId, credential, request, fetchMe, clearLocalData, window }: AuthDeps) {
+export function createAuth({ liff, liffId, credential, request, fetchMe, track, clearLocalData, window }: AuthDeps) {
   let state: AuthState = { status: 'init' };
   const listeners = new Set<() => void>();
   let session: Session | undefined;
@@ -94,6 +96,8 @@ export function createAuth({ liff, liffId, credential, request, fetchMe, clearLo
       body: { ...credential(), inviteToken, forceSelect },
     });
     inviteToken = undefined;
+    // 自動重新登入的結果比選身分清單晚到：以清單為準
+    if (!forceSelect && state.status === 'select') return undefined;
     if ('sessionToken' in result) return enter(result.sessionToken, result.identity);
 
     const { identities, loginTicket, blocked, lineUserId } = result;
@@ -123,6 +127,50 @@ export function createAuth({ liff, liffId, credential, request, fetchMe, clearLo
     return true;
   }
 
+  async function begin(): Promise<void> {
+    if (state.status !== 'idle') return;
+    setState({ status: 'loading' });
+    try {
+      if (!liff.isLoggedIn()) {
+        liff.login({ redirectUri: window.location.href });
+        return;
+      }
+      const token = storage().getItem(TOKEN_KEY);
+      // 帶邀請碼時一定要呼叫 /auth/line 才會核銷
+      if (token && !inviteToken && (await resume(token))) return;
+      await login();
+    } catch (error) {
+      // `/me` 的 401 可能已由重新登入處理成其他畫面（例：選身分）
+      if (getState().status === 'loading') fail(error);
+    }
+  }
+
+  async function select(option: IdentityOption): Promise<void> {
+    if (state.status !== 'select') return;
+    const identity: Identity =
+      option.type === 'coach'
+        ? { type: 'coach', coachId: option.coachId }
+        : { type: 'student', studentId: option.studentId };
+    const previous = session;
+    try {
+      const { sessionToken } = await request<AuthSelectResponse>('/auth/select', {
+        method: 'POST',
+        body: { loginTicket: state.loginTicket, identity },
+      });
+      // 先清掉舊身分的資料；選回同一個身分也重新載入
+      setSession(undefined);
+      enter(sessionToken, identity);
+    } catch (error) {
+      // ticket 只能用一次：401、403 之後再選也不會成功
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return fail(error);
+      throw error;
+    }
+    if (previous) {
+      // 撤銷舊 session；失敗不影響切換，它最後會自己過期
+      void request('/auth/logout', { method: 'POST', token: previous.token }).catch(() => {});
+    }
+  }
+
   return {
     getState,
     subscribe(listener: () => void): () => void {
@@ -147,64 +195,25 @@ export function createAuth({ liff, liffId, credential, request, fetchMe, clearLo
     },
 
     /** 進入需要登入的頁面時呼叫；重複呼叫沒有作用。 */
-    async begin(): Promise<void> {
-      if (state.status !== 'idle') return;
-      setState({ status: 'loading' });
-      try {
-        if (!liff.isLoggedIn()) {
-          liff.login({ redirectUri: window.location.href });
-          return;
-        }
-        const token = storage().getItem(TOKEN_KEY);
-        // 帶邀請碼時一定要呼叫 /auth/line 才會核銷
-        if (token && !inviteToken && (await resume(token))) return;
-        await login();
-      } catch (error) {
-        // `/me` 的 401 可能已由重新登入處理成其他畫面（例：選身分）
-        if (getState().status === 'loading') fail(error);
-      }
-    },
+    begin: () => track(begin),
 
     /** API client 收到 401 時呼叫。 */
     async relogin(): Promise<Session | undefined> {
       try {
         return await login();
       } catch (error) {
-        fail(error);
+        if (state.status !== 'select') fail(error);
         return undefined;
       }
     },
 
     /** 切換身分：一定顯示選擇清單。失敗時丟出錯誤，目前身分不受影響。 */
-    async switchIdentity(): Promise<void> {
-      await login(true);
-    },
+    switchIdentity: () =>
+      track(async () => {
+        await login(true);
+      }),
 
-    async select(option: IdentityOption): Promise<void> {
-      if (state.status !== 'select') return;
-      const identity: Identity =
-        option.type === 'coach'
-          ? { type: 'coach', coachId: option.coachId }
-          : { type: 'student', studentId: option.studentId };
-      const previous = session;
-      try {
-        const { sessionToken } = await request<AuthSelectResponse>('/auth/select', {
-          method: 'POST',
-          body: { loginTicket: state.loginTicket, identity },
-        });
-        // 先清掉舊身分的資料；選回同一個身分也重新載入
-        setSession(undefined);
-        enter(sessionToken, identity);
-      } catch (error) {
-        // ticket 只能用一次：401、403 之後再選也不會成功
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return fail(error);
-        throw error;
-      }
-      if (previous) {
-        // 撤銷舊 session；失敗不影響切換，它最後會自己過期
-        void request('/auth/logout', { method: 'POST', token: previous.token }).catch(() => {});
-      }
-    },
+    select: (option: IdentityOption) => track(() => select(option)),
 
     fail,
   };

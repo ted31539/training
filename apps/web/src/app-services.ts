@@ -3,32 +3,43 @@ import type { Identity, MeResponse } from '@coach/shared';
 import liff from '@line/liff';
 import { QueryClient } from '@tanstack/react-query';
 import { BUILD_ID } from './build-id.ts';
-import { createApiClient } from './lib/api-client.ts';
+import { createActivity } from './lib/activity.ts';
+import { type ApiRequest, createApiClient } from './lib/api-client.ts';
 import { createAppVersion } from './lib/app-version.ts';
 import { createAuth } from './lib/auth.ts';
 import { identityKey } from './lib/identity.ts';
+import { safeStorage } from './lib/safe-storage.ts';
+
+const activity = createActivity(() => appVersion.onIdle());
 
 export const appVersion = createAppVersion({
   buildId: BUILD_ID,
-  storage: sessionStorage,
+  // 每次使用才讀 sessionStorage：被封鎖時連讀取這個變數都會丟錯
+  storage: {
+    getItem: (key) => sessionStorage.getItem(key),
+    setItem: (key, value) => sessionStorage.setItem(key, value),
+  },
   reload: () => location.reload(),
-  isBusy: () => false,
-  // 登入途中重新載入會浪費剛取得的 session；對話框、數字鍵盤、outbox 出現後要一併加進條件
+  isBusy: () => activity.isActive() || ['init', 'loading', 'select'].includes(auth.getState().status),
+  // 對話框、數字鍵盤、outbox、填寫中的表單出現後要一併加進條件
   isSafe: () => auth.getState().status === 'ready',
 });
 
 /** 重試由 API client 負責，TanStack Query 不再重試。 */
 export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-export const request = createApiClient({
+const send = createApiClient({
   fetch: (input, init) => fetch(input, init),
   currentSession: () => auth.currentSession(),
-  canRelogin: () => true,
+  canRelogin: () => auth.getState().status !== 'select',
   relogin: () => auth.relogin(),
   onLoginFailed: (error) => auth.fail(error),
   onServerBuild: appVersion.onServerBuild,
   sendDevNow: import.meta.env.VITE_APP_ENV === 'local',
 });
+
+/** 401 重新登入與重送都算在同一個進行中的動作裡。 */
+export const request: ApiRequest = (path, options) => activity.track(() => send(path, options));
 
 export const meQueryKey = (identity: Identity) => [...identityKey(identity), 'me'];
 
@@ -57,6 +68,12 @@ export const auth = createAuth({
     queryClient.setQueryData(meQueryKey(me.identity), me);
     return me;
   },
+  track: activity.track,
   clearLocalData: () => queryClient.clear(),
-  window,
+  window: {
+    location: window.location,
+    history: window.history,
+    localStorage: safeStorage(() => window.localStorage),
+    sessionStorage: safeStorage(() => window.sessionStorage),
+  },
 });

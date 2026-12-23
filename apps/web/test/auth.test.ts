@@ -42,6 +42,7 @@ function setup({ url = 'http://localhost/', inClient = true, loggedIn = true, st
     credential: () => ({ idToken: 'id-token' }),
     request: <T>(path: string, options?: RequestOptions) => respond(path, options) as Promise<T>,
     fetchMe,
+    track: (run) => run(),
     clearLocalData,
     window: page,
   });

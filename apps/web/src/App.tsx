@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Component, type ReactNode, useEffect, useSyncExternalStore } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { auth, queryClient } from './app-services.ts';
+import { errorMessage } from './lib/api-client.ts';
 import { CoachHomePage, CoachMorePage } from './pages/coach.tsx';
 import { DisabledPage, ErrorPage, LoadingPage, SelectIdentityPage, UnapprovedPage } from './pages/login.tsx';
 import { PrivacyPage } from './pages/privacy.tsx';
@@ -52,8 +53,13 @@ function RequireLogin() {
 
 function SignedIn({ identity }: { identity: Identity }) {
   // 兩種角色都要取：除了識別碼，也用來檢查最低前端版本
-  const me = useMe(identity);
-  return identity.type === 'coach' ? <CoachRoutes lineUserId={me?.lineUserId} /> : <StudentRoutes />;
+  const { data: me, error } = useMe(identity);
+  return (
+    <>
+      {error && <p role="alert">{errorMessage(error)}</p>}
+      {identity.type === 'coach' ? <CoachRoutes lineUserId={me?.lineUserId} /> : <StudentRoutes />}
+    </>
+  );
 }
 
 /** 只註冊自己角色的頁面；其他網址（含另一個角色的）一律回首頁。資料權限由後端把關。 */
