@@ -89,7 +89,7 @@
   - 階段 1：登入與授權（身分選擇 403、`/auth/line` 直接回 session 的各情況、跨教練 404、學員呼叫教練 API 403、測試後門、學員身分回應不含 `lineUserId`）
   - 階段 3：`allocate`、狀態機、合扣（P2 扣堂清單與 A7 範例）
   - 階段 6：sync 與 outbox（P2〈同步〉、〈前端純邏輯單元測試〉的 outbox 與 Dexie）
-- 〔待決定〕hook 啟用後，commit 前的 `pnpm test:unit` 會擋下紅燈 commit（`*.db.test.ts` 不在 `test:unit`，不受影響）。處理方式待使用者決定後更新本節
+- 紅燈 commit 與 hook（2026-12-23 使用者決定）：訊息以 `test:` 或 `test(範圍):` 開頭的 commit，hook 只跑 `pnpm lint`、`pnpm typecheck`，不跑 `pnpm test:unit`；其他 commit 三項都跑。因此紅燈測試仍須通過型別檢查：要測的函式還不存在時，先附只丟出「未實作」的 stub。一次指令只放一個 commit，否則照跑三項。審查時確認 `test:` commit 只含測試與 stub
 
 ### 階段 0：專案骨架
 - [x] **先做這項**：起草 `.claude/settings.json`（sandbox、denyRead、`permissions.deny`）→ **使用者逐行核准**
@@ -119,7 +119,7 @@
 - [x] 實測：sandbox 下 docker、Testcontainers、wrangler dev、Playwright 都能跑；不通的指令記錄在下方「sandbox 例外」
   - 2026-12-23：完成，結果與例外見下方
 - [ ] 實測：Claude Code 內 `git push`、`git credential fill`、`cat`／`docker run -v` 讀 GitHub token 全部失敗；**使用者**在 Windows 端走一次 bundle → fetch → push，確認測試 hook 沒有執行
-  - 2026-12-23：`git credential fill`（github.com）回 `fatal: could not read Username ... terminal prompts disabled`，拿不到憑證；repo 的 `credential.helper` 為空、remote 不帶憑證；開工前已確認 WSL 內沒有 GitHub 憑證。尚未做：`git push` 到測試分支、`cat`／`docker run -v` 讀 token、Windows 端 bundle → fetch → push 與測試 hook
+  - 2026-12-23：`git credential fill`（github.com）回 `fatal: could not read Username ... terminal prompts disabled`，拿不到憑證；repo 的 `credential.helper` 為空、remote 不帶憑證；開工前已確認 WSL 內沒有 GitHub 憑證。`git push` 到測試分支 `test/push-should-fail` 失敗（exit 128，sandbox 網路擋下 github.com：`CONNECT tunnel failed, response 403`）。`cat`／`docker run -v` 讀 token：使用者決定不另外實測，以「WSL 內沒有 GitHub 憑證」為前提；之後若在 WSL 放入憑證，要重新評估。尚未做：Windows 端 bundle → fetch → push 與測試 hook
 
 sandbox 例外（在 sandbox 外執行的指令；2026-12-23 使用者決定用 `excludedCommands` 排除，不開 `allowAllUnixSockets`；設定在 `.claude/settings.local.json`，不進 git）：`docker *`、`pnpm test *`、`pnpm e2e *`、`pnpm dev *`、`pnpm db:migrate *`、`pnpm db:seed *`、`pnpm db:reset *`（沒有 ` *` 的寫法只比對完全相同、不帶參數的指令；整行指令都符合才會排除，含 `cd`、`&&` 串接其他指令、重新導向時仍在 sandbox 內，所以這些指令要單獨一行執行；2026-12-23 實測 `docker ps` 可在 sandbox 外執行）。原因：Docker socket 在 sandbox 內被封鎖，且 sandbox 內每個指令有獨立網路，連不到本機 Postgres 與 `wrangler dev`。這些指令不受 denyRead 保護，執行時 `~/.config/coach/` 的機密檔須為空，WSL 內不得有 GitHub 憑證。Claude Code 的 command hook（commit 前的 `pnpm lint`、`pnpm typecheck`、`pnpm test:unit`）同樣在 sandbox 外執行，前提相同
 
