@@ -1,5 +1,6 @@
 /** 呼叫 `/api` 的唯一入口（規則見 05-architecture.md〈B10. 錯誤處理與日誌〉）。 */
 import type { Identity } from '@coach/shared';
+import { isSameIdentity } from './identity.ts';
 
 export interface Session {
   token: string;
@@ -40,15 +41,81 @@ export class ApiError extends Error {
   }
 }
 
-export type Request = <T>(path: string, options?: RequestOptions) => Promise<T>;
+export type ApiRequest = <T>(path: string, options?: RequestOptions) => Promise<T>;
 
-export function createApiClient(deps: ApiClientDeps): Request {
-  void deps;
-  return () => Promise.reject(new Error('未實作'));
+export function createApiClient(deps: ApiClientDeps): ApiRequest {
+  const { fetch, currentSession, relogin, onLoginFailed, onServerBuild, sendDevNow } = deps;
+  /** 進行中的重新登入；同時收到 401 的請求共用同一次。 */
+  let renewal: Promise<Session | undefined> | undefined;
+  /** 每個 App 生命週期最多自動重新登入 1 次。 */
+  let renewalUsed = false;
+
+  async function send(path: string, { method = 'GET', body, idempotent }: RequestOptions, token?: string) {
+    const attempt = async () => {
+      const headers = new Headers();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+      if (body !== undefined) headers.set('Content-Type', 'application/json');
+      if (sendDevNow) headers.set('X-Dev-Now', new Date().toISOString());
+      const response = await fetch(`/api${path}`, { method, headers, body: JSON.stringify(body) });
+      const serverBuild = response.headers.get('X-Build-Id');
+      if (serverBuild) onServerBuild(serverBuild);
+      return response;
+    };
+    const response = await attempt();
+    // 資料庫剛從休眠醒來時可能出現一次性錯誤；非冪等的寫入可能已經成功，不能重送
+    return response.status >= 500 && (method === 'GET' || idempotent) ? attempt() : response;
+  }
+
+  /** 舊 session 收到 401 後，可以用來重送的 session；沒有就回 undefined。 */
+  async function renew(expired: Session, error: ApiError): Promise<Session | undefined> {
+    let next = currentSession();
+    if (next?.token === expired.token) {
+      if (!renewal) {
+        if (renewalUsed) {
+          onLoginFailed(error);
+          return undefined;
+        }
+        renewalUsed = true;
+        renewal = relogin().finally(() => (renewal = undefined));
+      }
+      next = await renewal;
+    }
+    // 身分已經不同時不可重送：這個請求是以原本的身分發出的
+    const sameIdentity = !expired.identity || isSameIdentity(expired.identity, next?.identity);
+    return sameIdentity ? next : undefined;
+  }
+
+  return async <T>(path: string, options: RequestOptions = {}) => {
+    const session = currentSession();
+    const response = await send(path, options, options.token ?? session?.token);
+    if (response.ok) return readBody<T>(response);
+
+    const error = await toApiError(response);
+    // `/auth/*` 的 401 代表 LINE 登入本身被拒，重新登入只會無限迴圈
+    if (error.status !== 401 || path.startsWith('/auth/') || !session) throw error;
+    const renewed = await renew(session, error);
+    if (!renewed) throw error;
+
+    const retried = await send(path, options, renewed.token);
+    if (retried.ok) return readBody<T>(retried);
+    const retryError = await toApiError(retried);
+    if (retryError.status === 401) onLoginFailed(retryError);
+    throw retryError;
+  };
+}
+
+const readBody = async <T>(response: Response) => (response.status === 204 ? undefined : await response.json()) as T;
+
+async function toApiError(response: Response): Promise<ApiError> {
+  // 平台自己的錯誤頁不是 JSON
+  const body = (await response.json().catch(() => null)) as { error?: Partial<ApiError> } | null;
+  const { code = 'INTERNAL', message = '發生錯誤', details } = body?.error ?? {};
+  return new ApiError(response.status, code, message, details);
 }
 
 /** 登入流程中顯示給使用者的錯誤文字。 */
 export function loginErrorMessage(error: unknown): string {
-  void error;
-  return '未實作';
+  if (!(error instanceof ApiError) || error.status === 401) return '無法登入，請稍後再開啟';
+  const requestId = error.details?.requestId;
+  return requestId ? `發生錯誤（代碼 ${requestId}）` : error.message;
 }

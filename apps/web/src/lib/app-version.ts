@@ -9,18 +9,36 @@ export interface AppVersionDeps {
   isSafe(): boolean;
 }
 
-export interface AppVersion {
-  onServerBuild(serverBuild: string): void;
-  onMinClientBuild(minClientBuild: string | null): void;
-  onForeground(): void;
-  /** 回傳是否已重新載入；false 代表重載過仍失敗，要顯示錯誤頁。 */
-  onChunkError(): boolean;
-}
+export type AppVersion = ReturnType<typeof createAppVersion>;
 
-export function createAppVersion(deps: AppVersionDeps): AppVersion {
-  void deps;
-  const todo = () => {
-    throw new Error('未實作');
+export function createAppVersion({ buildId, storage, reload, isSafe }: AppVersionDeps) {
+  let serverBuild = buildId;
+
+  /** 同一個 build id 最多重新載入一次，避免一直拿到舊檔案時無限重載。回傳是否重新載入。 */
+  function reloadOnce(reason: string): boolean {
+    const key = `reloaded:${reason}`;
+    if (storage.getItem(key)) return false;
+    storage.setItem(key, '1');
+    reload();
+    return true;
+  }
+
+  return {
+    /** 每個 API 回應的 `X-Build-Id`。 */
+    onServerBuild(id: string): void {
+      serverBuild = id;
+      if (id !== buildId && isSafe()) reloadOnce(id);
+    },
+    /** `/me` 的 `minClientBuild`；低於最低版本時不等安全時機（階段 6 起要先送完 outbox）。 */
+    onMinClientBuild(min: string | null): void {
+      const builtAt = /^\d{14}/.exec(buildId)?.[0];
+      if (min && builtAt && builtAt < min) reloadOnce(serverBuild === buildId ? min : serverBuild);
+    },
+    /** 回到前景：使用者剛離開過，這時重新載入影響最小。 */
+    onForeground(): void {
+      if (serverBuild !== buildId) reloadOnce(serverBuild);
+    },
+    /** 動態載入的檔案不存在（多半是已部署新版）。回傳 false 代表重載過仍失敗，要顯示錯誤頁。 */
+    onChunkError: (): boolean => reloadOnce(buildId),
   };
-  return { onServerBuild: todo, onMinClientBuild: todo, onForeground: todo, onChunkError: todo };
 }
