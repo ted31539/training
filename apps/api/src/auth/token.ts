@@ -15,8 +15,8 @@ export async function sha256Hex(value: string): Promise<string> {
 }
 
 async function importKey(secret: string | undefined, usage: 'sign' | 'verify'): Promise<CryptoKey> {
-  // 沒設金鑰時不能退回空字串：那樣任何人都能簽
-  if (!secret) throw new InternalError('缺少 TOKEN_MAC_KEY');
+  // 金鑰太短可以離線猜出來，之後任何人都能偽造 token
+  if (!secret || secret.length < 32) throw new InternalError('TOKEN_MAC_KEY 沒有設定或少於 32 字元');
   return crypto.subtle.importKey('raw', encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
 }
 

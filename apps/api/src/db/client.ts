@@ -1,7 +1,7 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Context } from 'hono';
 import pg from 'pg';
-import { isRetryable } from '../errors.ts';
+import { isRetryable, pgErrorCode } from '../errors.ts';
 import type { AppContext } from '../types.ts';
 
 /**
@@ -10,6 +10,10 @@ import type { AppContext } from '../types.ts';
  */
 export async function withDb<T>(c: Context<AppContext>, run: (db: NodePgDatabase) => Promise<T>): Promise<T> {
   const client = new pg.Client({ connectionString: c.env.HYPERDRIVE.connectionString });
+  // 沒有監聽的 error 事件（例如閒置時斷線）會變成未捕捉的例外；訊息可能含資料內容，只記錯誤碼
+  client.on('error', (error) => {
+    console.log(JSON.stringify({ requestId: c.var.requestId, error: 'pg connection', code: pgErrorCode(error) }));
+  });
   try {
     await client.connect();
     return await run(drizzle(client));

@@ -29,13 +29,21 @@ const lineResponseSchema = z.object({
   picture: z.string().optional(),
 });
 
+/** LINE 沒有回應時，不讓登入一直卡住。 */
+const VERIFY_TIMEOUT_MS = 5000;
+
 const loginFailed = () => new AppError('UNAUTHENTICATED', '登入失敗，請重新開啟');
 
 async function verifyIdToken(c: Context<AppContext>, idToken: string): Promise<LineProfile> {
   const base = (allowsDevOverrides(c.env) && c.env.LINE_API_BASE) || 'https://api.line.me';
+  const clientId = c.env.LINE_LOGIN_CHANNEL_ID;
+  if (!clientId) throw new InternalError('缺少 LINE_LOGIN_CHANNEL_ID');
   const response = await fetch(`${base}/oauth2/v2.1/verify`, {
     method: 'POST',
-    body: new URLSearchParams({ id_token: idToken, client_id: c.env.LINE_LOGIN_CHANNEL_ID }),
+    body: new URLSearchParams({ id_token: idToken, client_id: clientId }),
+    signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
+  }).catch((error: Error) => {
+    throw new InternalError(`LINE verify 連線失敗：${error.name}`);
   });
   // LINE 以 400 表示 token 無效；其他狀態是 LINE 或設定的問題，重新登入也沒有用
   if (response.status === 400) throw loginFailed();

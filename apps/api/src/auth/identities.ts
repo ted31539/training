@@ -11,18 +11,25 @@ export interface AvailableIdentity {
   option: IdentityOption;
 }
 
-/** 已核准的教練、啟用中且綁定此 LINE 的學員。`/auth/line` 與 `/auth/select` 都以它為準，不信任 client。 */
+/**
+ * 已核准的教練、啟用中且綁定此 LINE 的學員。`/auth/line` 與 `/auth/select` 都以它為準，不信任 client。
+ *
+ * FOR SHARE：正在取消資格或停用時，等對方 commit 後以新狀態重新判斷；反過來，對方也要等這次登入 commit，
+ * 才刪得到剛建立的 session。鎖的順序固定為 coaches → students → auth_sessions，與 coach:revoke 相同，不會死結。
+ */
 export async function listIdentities(tx: Transaction, lineUserRef: string): Promise<AvailableIdentity[]> {
   const coachRows = await tx
     .select({ coachId: coaches.id })
     .from(coaches)
-    .where(and(eq(coaches.lineUserRef, lineUserRef), eq(coaches.status, 'approved')));
+    .where(and(eq(coaches.lineUserRef, lineUserRef), eq(coaches.status, 'approved')))
+    .for('share');
   const studentRows = await tx
     .select({ studentId: students.id, coachId: students.coachId, coachName: coaches.name })
     .from(students)
     .innerJoin(coaches, eq(coaches.id, students.coachId))
     .where(and(eq(students.lineUserRef, lineUserRef), eq(students.status, 'active')))
-    .orderBy(students.createdAt, students.id);
+    .orderBy(students.createdAt, students.id)
+    .for('share', { of: students });
   return [
     ...coachRows.map(({ coachId }): AvailableIdentity => ({
       auth: { role: 'coach', coachId },

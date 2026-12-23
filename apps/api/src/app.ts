@@ -36,7 +36,9 @@ app.use(
     },
   }),
 );
-app.use(requireSession);
+app.use(requireSession((route) => globalMiddleware.has(route)));
+// 到這裡為止都是共用 middleware；之後註冊的一律視為需要 session 的路由
+const globalMiddleware = new Set(app.routes);
 app.use('/coach/*', requireRole('coach'));
 app.use('/student/*', requireRole('student'));
 
