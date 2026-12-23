@@ -15,10 +15,12 @@ const lineEnv = {
   RATE_LIMIT_LINE_SUB: limiter,
 };
 
-const log = vi.spyOn(console, 'log');
+const log = vi.fn();
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   log.mockReset();
+  // afterEach 的 restoreAllMocks 會還原 console.log，所以每次重新攔截
+  vi.spyOn(console, 'log').mockImplementation(log);
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });
