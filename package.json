@@ -23,6 +23,8 @@
     "db:generate": "pnpm --filter @coach/api exec drizzle-kit generate",
     "db:seed": "node --import tsx scripts/with-db.ts --env local -- node --import tsx scripts/db-seed.ts",
     "db:reset": "node --import tsx scripts/with-db.ts --env local -- node --import tsx scripts/db-reset.ts",
+    "coach:approve": "node --import tsx scripts/with-db.ts --env local -- node --import tsx scripts/coach.ts approve",
+    "coach:revoke": "node --import tsx scripts/with-db.ts --env local -- node --import tsx scripts/coach.ts revoke",
     "logs": "pnpm --filter @coach/api exec wrangler tail",
     "types": "pnpm --filter @coach/api run types",
     "tunnel": "node --import tsx scripts/tunnel.ts"
