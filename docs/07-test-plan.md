@@ -129,7 +129,7 @@ A7 原有範例的代號與測試檔（代號接在上表同一需求編號之�
 - CI：PR 時就跑（階段 0 建立）；階段 5 起部署前必過，失敗則不部署
 
 ### 程式審查（全新 context）
-- 由沒有參與開發的新 Claude Code 對話執行（從嚴階段 1、3、6 用 Opus 5.5），清單見根目錄 `REVIEW.md`
+- 由沒有參與開發的新 Claude Code 對話執行（從嚴階段 1、3、6 用 Opus 5.6），清單見根目錄 `REVIEW.md`
 - 輸入：本階段（或本段）起點 SHA、`git log --oneline <起點>..HEAD`、`git diff <起點>..HEAD`、子 session 的回報（格式見 `06-tasks.md`〈派工與回報規則〉）、docs/02、03、04、07 相關章節
 - 必做：
   - 開始時記下 `git status --porcelain`
