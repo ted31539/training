@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Context } from 'hono';
 import pg from 'pg';
+import { isRetryable } from '../errors.ts';
 import type { AppContext } from '../types.ts';
 
 /**
@@ -17,10 +18,14 @@ export async function withDb<T>(c: Context<AppContext>, run: (db: NodePgDatabase
   }
 }
 
-type Transaction = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
+export type Transaction = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
 
+/** 交易；遇到 deadlock 或 serialization failure 時整個重做一次。`run` 只能有資料庫操作，因為可能執行兩次。 */
 export async function transact<T>(db: NodePgDatabase, run: (tx: Transaction) => Promise<T>): Promise<T> {
-  void db;
-  void run;
-  throw new Error('未實作');
+  try {
+    return await db.transaction(run);
+  } catch (error) {
+    if (!isRetryable(error)) throw error;
+    return await db.transaction(run);
+  }
 }
