@@ -12,13 +12,15 @@ const storage = {
 };
 const reload = vi.fn();
 let safe = true;
+let busy = false;
 /** 重新建立＝模擬重新載入後的 App；sessionStorage 還在。 */
-const start = (buildId = OLD) => createAppVersion({ buildId, storage, reload, isSafe: () => safe });
+const start = (buildId = OLD) => createAppVersion({ buildId, storage, reload, isBusy: () => busy, isSafe: () => safe });
 
 beforeEach(() => {
   stored.clear();
   reload.mockReset();
   safe = true;
+  busy = false;
 });
 
 describe('X-Build-Id 不一致', () => {
@@ -80,6 +82,48 @@ describe('minClientBuild', () => {
     start().onMinClientBuild('20261210000000');
     expect(reload).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('有動作進行中', () => {
+  test.each<[string, (version: ReturnType<typeof start>) => void]>([
+    ['X-Build-Id 不同', (version) => version.onServerBuild(NEW)],
+    ['回到前景', (version) => (version.onServerBuild(NEW), version.onForeground())],
+    ['低於 minClientBuild', (version) => version.onMinClientBuild('20261210000000')],
+  ])('%s：先不重新載入，動作結束後補做一次', (_, trigger) => {
+    const version = start();
+    busy = true;
+    trigger(version);
+    version.onIdle();
+    expect(reload).not.toHaveBeenCalled();
+    busy = false;
+    version.onIdle();
+    version.onIdle();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  test('動作結束但畫面不安全（例：對話框開著）：仍不重新載入', () => {
+    const version = start();
+    safe = false;
+    version.onServerBuild(NEW);
+    version.onIdle();
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+test('瀏覽器封鎖 sessionStorage：記不住重載過，所以一次都不自動重載', () => {
+  const blocked = () => {
+    throw new DOMException('blocked', 'SecurityError');
+  };
+  const version = createAppVersion({
+    buildId: OLD,
+    storage: { getItem: blocked, setItem: blocked },
+    reload,
+    isBusy: () => false,
+    isSafe: () => true,
+  });
+  version.onServerBuild(NEW);
+  expect(version.onChunkError()).toBe(false);
+  expect(reload).not.toHaveBeenCalled();
 });
 
 test('chunk 載入失敗：重新載入一次，仍失敗就回 false', () => {

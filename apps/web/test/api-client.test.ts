@@ -13,18 +13,20 @@ const expired = () => failure(401, 'SESSION_EXPIRED');
 
 let session: Session | undefined;
 const fetchMock = vi.fn<typeof fetch>();
+let canRelogin = true;
 const relogin = vi.fn<() => Promise<Session | undefined>>();
 const onLoginFailed = vi.fn();
 const onServerBuild = vi.fn();
 
 const client = (sendDevNow = false) =>
-  createApiClient({ fetch: fetchMock, currentSession: () => session, relogin, onLoginFailed, onServerBuild, sendDevNow });
+  createApiClient({ fetch: fetchMock, currentSession: () => session, canRelogin: () => canRelogin, relogin, onLoginFailed, onServerBuild, sendDevNow });
 
 const headersOf = (call: number) => new Headers(fetchMock.mock.calls[call]![1]?.headers);
 const tokens = () => fetchMock.mock.calls.map((_, i) => headersOf(i).get('Authorization'));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  canRelogin = true;
   session = { token: 'old', identity: coach };
   relogin.mockImplementation(async () => (session = { token: 'new', identity: coach }));
 });
@@ -153,6 +155,19 @@ describe('401 重新登入', () => {
     relogin.mockImplementation(async () => (session = { token: 'new', identity: student }));
     await expect(client()('/coach/x', { method: 'POST' })).rejects.toMatchObject({ status: 401 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('正在選身分時收到 401：不重新登入、不顯示錯誤頁，也不用掉唯一一次機會', async () => {
+    expireOldToken();
+    const request = client();
+    canRelogin = false;
+    await expect(request('/late')).rejects.toMatchObject({ status: 401 });
+    expect(relogin).not.toHaveBeenCalled();
+    expect(onLoginFailed).not.toHaveBeenCalled();
+
+    canRelogin = true;
+    expect(await request('/me')).toEqual({ ok: true });
+    expect(relogin).toHaveBeenCalledTimes(1);
   });
 
   test('等待回應時已切換身分：舊身分的 401 不重送也不重新登入', async () => {

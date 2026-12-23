@@ -11,6 +11,16 @@ const student = { sub: SEED_SUBS.boundStudent, name: '小明' };
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
 const sessionToken = (page: Page) => page.evaluate(() => localStorage.getItem('sessionToken'));
 
+/** 觀察一段真實時間，確認沒有再發生；page.clock 快轉用來觸發可能延後執行的重試。 */
+async function expectNoMore(page: Page, event: 'load' | 'request', path = ''): Promise<void> {
+  let count = 0;
+  if (event === 'load') page.on('load', () => (count += 1));
+  else page.on('request', (request) => (count += new URL(request.url()).pathname === path ? 1 : 0));
+  await page.clock.runFor(60_000);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  expect(count).toBe(0);
+}
+
 /** 記下送到某個端點的 request 內容。 */
 function recordRequests(page: Page, path: string): unknown[] {
   const bodies: unknown[] = [];
@@ -131,7 +141,7 @@ test('登入被拒（401）：顯示錯誤頁，不會無限重試', async ({ pa
   );
   await loginAs(coachA);
   await expect(page.getByRole('alert')).toHaveText('無法登入，請稍後再開啟');
-  await page.waitForLoadState('networkidle');
+  await expectNoMore(page, 'request', '/api/auth/line');
   expect(logins).toHaveLength(1);
 });
 
@@ -169,30 +179,100 @@ test('隱私說明不需登入就能開；未核准頁有入口', async ({ page,
 test('檔案載入失敗（vite:preloadError）：只重新載入一次', async ({ page, loginAs }) => {
   await loginAs(coachA);
   await expect(heading(page, '今日')).toBeVisible();
-  const fail = () => window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }));
+  /** 回傳 defaultPrevented：true 代表 App 已決定重新載入，false 代表交給錯誤頁。 */
+  const fail = () => {
+    const event = new Event('vite:preloadError', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
 
   const reloaded = page.waitForEvent('load');
   await page.evaluate(fail);
   await reloaded;
   await expect(heading(page, '今日')).toBeVisible();
 
-  let loads = 0;
-  page.on('load', () => (loads += 1));
-  await page.evaluate(fail);
-  await page.waitForLoadState('networkidle');
-  expect(loads).toBe(0);
+  expect(await page.evaluate(fail)).toBe(false);
+  await expectNoMore(page, 'load');
 });
+
+const NEW_BUILD = '20270101000000abcdefg';
+
+/** 讓某個端點的回應看起來來自新版伺服器。 */
+const serveNewBuild = (page: Page, path: string) =>
+  page.route(`**${path}`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'x-build-id': NEW_BUILD } });
+  });
 
 test('伺服器已換新版：回應的 X-Build-Id 不同時重新載入一次，不會一直重載', async ({ page, loginAs }) => {
   let loads = 0;
   page.on('load', () => (loads += 1));
-  await page.route('**/api/me', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, headers: { ...response.headers(), 'x-build-id': '20270101000000abcdefg' } });
-  });
+  const meRequests = recordRequests(page, '/api/me');
+  await serveNewBuild(page, '/api/me');
   await loginAs(coachA);
   await expect.poll(() => loads).toBe(2);
+  // 重新載入後又收到一次新版回應，再加上回到前景，都不能再重載
+  await expect.poll(() => meRequests.length).toBe(2);
   await expect(heading(page, '今日')).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), `reloaded:${NEW_BUILD}`)).toBe('1');
+  await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+  await expectNoMore(page, 'load');
   expect(loads).toBe(2);
+});
+
+test('切換身分途中伺服器換新版：清單不會消失，選好之後才重新載入', async ({ page, loginAs }) => {
+  await loginAs(both);
+  await page.getByRole('button', { name: '教練 A 的學員' }).click();
+  await page.getByRole('link', { name: '我的' }).click();
+  await serveNewBuild(page, '/api/auth/line');
+  await page.getByRole('button', { name: '切換身分' }).click();
+  await expect(heading(page, '選擇身分')).toBeVisible();
+  await expectNoMore(page, 'load');
+  await expect(heading(page, '選擇身分')).toBeVisible();
+
+  await serveNewBuild(page, '/api/auth/select');
+  const reloaded = page.waitForEvent('load');
+  await page.getByRole('button', { name: '教練', exact: true }).click();
+  await reloaded;
+  await expect(heading(page, '今日')).toBeVisible();
+});
+
+test('取得個人資料失敗：顯示錯誤與代碼，其他頁面仍可使用', async ({ page, loginAs }) => {
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      status: 500,
+      json: { error: { code: 'INTERNAL', message: '發生錯誤', details: { requestId: 'request-2' } } },
+    }),
+  );
+  await loginAs(coachA, '/coach/more');
+  await expect(page.getByRole('alert')).toHaveText('發生錯誤（代碼 request-2）');
+  await expect(heading(page, '更多')).toBeVisible();
+});
+
+test('瀏覽器封鎖儲存空間：仍能登入', async ({ page, loginAs }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', {
+      get() {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+    const setItem = Storage.prototype.setItem;
+    // devUser 是測試用的假 LINE 身分，要保留
+    Storage.prototype.setItem = function (key, value) {
+      if (key !== 'devUser') throw new DOMException('blocked', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    };
+  });
+  await loginAs(coachA);
+  await expect(heading(page, '今日')).toBeVisible();
+});
+
+test('隱私說明入口：教練端「更多」、學員端「我的」', async ({ page, loginAs }) => {
+  await loginAs(coachA, '/coach/more');
+  await page.getByRole('link', { name: '隱私說明' }).click();
+  await expect(heading(page, '隱私說明')).toBeVisible();
+
+  await loginAs(student, '/student/me');
+  await page.getByRole('link', { name: '隱私說明' }).click();
+  await expect(heading(page, '隱私說明')).toBeVisible();
 });

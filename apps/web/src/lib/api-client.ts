@@ -11,6 +11,8 @@ export interface Session {
 export interface ApiClientDeps {
   fetch: typeof fetch;
   currentSession(): Session | undefined;
+  /** 使用者正在選身分時不可自動重新登入，否則清單會被蓋掉。 */
+  canRelogin(): boolean;
   /** 以 LINE 重新登入；沒有直接取得 session 時回 undefined，畫面由登入流程處理。 */
   relogin(): Promise<Session | undefined>;
   /** 無法再自動登入，要顯示錯誤頁。 */

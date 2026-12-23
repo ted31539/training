@@ -5,6 +5,8 @@ export interface AppVersionDeps {
   buildId: string;
   storage: Pick<Storage, 'getItem' | 'setItem'>;
   reload(): void;
+  /** 有請求或登入動作進行中：任何情況都不可重新載入。 */
+  isBusy(): boolean;
   /** 現在重新載入不會遺失使用者正在做的事。 */
   isSafe(): boolean;
 }
@@ -34,6 +36,8 @@ export function createAppVersion({ buildId, storage, reload, isSafe }: AppVersio
       const builtAt = /^\d{14}/.exec(buildId)?.[0];
       if (min && builtAt && builtAt < min) reloadOnce(serverBuild === buildId ? min : serverBuild);
     },
+    /** 進行中的動作都結束後呼叫，補做先前延後的重新載入。 */
+    onIdle(): void {},
     /** 回到前景：使用者剛離開過，這時重新載入影響最小。 */
     onForeground(): void {
       if (serverBuild !== buildId) reloadOnce(serverBuild);

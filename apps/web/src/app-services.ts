@@ -12,6 +12,7 @@ export const appVersion = createAppVersion({
   buildId: BUILD_ID,
   storage: sessionStorage,
   reload: () => location.reload(),
+  isBusy: () => false,
   // 登入途中重新載入會浪費剛取得的 session；對話框、數字鍵盤、outbox 出現後要一併加進條件
   isSafe: () => auth.getState().status === 'ready',
 });
@@ -22,6 +23,7 @@ export const queryClient = new QueryClient({ defaultOptions: { queries: { retry:
 export const request = createApiClient({
   fetch: (input, init) => fetch(input, init),
   currentSession: () => auth.currentSession(),
+  canRelogin: () => true,
   relogin: () => auth.relogin(),
   onLoginFailed: (error) => auth.fail(error),
   onServerBuild: appVersion.onServerBuild,

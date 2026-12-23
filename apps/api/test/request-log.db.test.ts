@@ -1,7 +1,7 @@
 /** 每次請求一筆日誌（05-architecture.md〈B10. 錯誤處理與日誌〉）。 */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { app } from '../src/app.ts';
-import { call, envWithout, envWithoutDb, login, loginToken } from './helpers/api.ts';
+import { call, envWithout, envWithoutDb, localEnv, login, loginToken } from './helpers/api.ts';
 import { newSub, seedCoach, seedStudent } from './helpers/seed.ts';
 
 // 路由要在第一次請求前註冊
@@ -71,6 +71,26 @@ test('找不到的路徑只記錄前綴規則，不記錄實際網址', async ()
 test('401 也記錄一筆', async () => {
   await call('/me');
   expect(onlyLog()).toMatchObject({ route: 'GET /api/me', status: 401 });
+});
+
+test('403 記錄角色與 coachId', async () => {
+  const { id: coachId } = await seedCoach();
+  const token = await loginToken((await seedStudent(coachId)).line.sub);
+  log.mockReset();
+  await call('/coach/log-test/secret-id', { token });
+  expect(onlyLog()).toMatchObject({ status: 403, role: 'student', coachId });
+  expect(String(log.mock.calls[0]![0])).not.toContain('secret-id');
+});
+
+test('413 記錄一筆，不記錄內容', async () => {
+  await call('/auth/line', { body: { idToken: 'secret-content'.repeat(20_000) } });
+  expect(onlyLog()).toMatchObject({ route: 'POST /api/auth/line', status: 413 });
+  expect(String(log.mock.calls[0]![0])).not.toContain('secret-content');
+});
+
+test('429 記錄一筆', async () => {
+  await call('/me', { env: { ...localEnv, RATE_LIMIT_IP: { limit: async () => ({ success: false }) } } });
+  expect(onlyLog()).toMatchObject({ route: 'GET /api/me', status: 429 });
 });
 
 test('未預期的錯誤只有一筆日誌：同一筆附上錯誤名稱與代碼，requestId 與回應相同', async () => {
