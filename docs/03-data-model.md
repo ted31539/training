@@ -47,7 +47,7 @@ erDiagram
 | body_measurements | id, coach_id, student_id, metric_id, measured_on, value(numeric) | UQ(student_id, metric_id, measured_on)（同一天同項目只留一筆，再存則覆蓋，見 `02-business-rules.md`〈A5.11 身體數據〉；此唯一索引也供依學員、項目、日期查詢） |
 | google_integrations | coach_id(PK), refresh_token_enc, calendar_id(預設 primary), busy_calendar_ids text[], granted_scopes text[], status(`connected`／`revoked`) | 加密內容＝iv＋ciphertext（WebCrypto 已把 tag 接在 ciphertext 後） |
 | oauth_states | nonce(PK), coach_id, code_verifier, expires_at, used_at? | |
-| auth_sessions | id, token_hash, line_user_ref, role, coach_id, student_id?, expires_at, last_seen_at | UQ(token_hash) |
+| auth_sessions | id, token_hash, line_user_ref, role, coach_id, student_id?, expires_at, last_seen_at | UQ(token_hash)；CHECK：role=student 必有 student_id，role=coach 必無 |
 | login_tickets | token_hash(PK), line_user_ref（ON DELETE CASCADE）, expires_at, used_at? | |
 
 - `line_user_ref` 都是指向 `line_users.id` 的外鍵

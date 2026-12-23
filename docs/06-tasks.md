@@ -145,11 +145,12 @@ Docker socket（2026-12-23 查官方文件）：Linux／WSL2 上 `sandbox.networ
 ### 階段 1：登入與共用元件
 - [x] 核心測試（另一個只讀 docs 的 session 撰寫並 commit 紅燈，見〈測試先行〉）
   - 2026-12-23：74 條紅燈（`test:` commit `a2703aa`），總代理重跑確認都是功能未實作
-- [ ] 資料表：`line_users`、`coaches`、`students`、`auth_sessions`、`login_tickets`（含複合外鍵與唯一約束）
-- [ ] `POST /auth/line`（LINE 驗證與開發登入）、`/auth/select`（伺服器重新核對身分）、`/auth/logout`、`GET /me`（`lineSubHash`）；HMAC token；session 滑動延長與 90 天上限
-- [ ] 預設拒絕、角色 middleware、`ctx.auth`、多租戶 repository 規範；錯誤 middleware 與錯誤碼
+- [x] 資料表：`line_users`、`coaches`、`students`、`auth_sessions`、`login_tickets`（含複合外鍵與唯一約束）
+- [x] `POST /auth/line`（LINE 驗證與開發登入）、`/auth/select`（伺服器重新核對身分）、`/auth/logout`、`GET /me`（`lineSubHash`）；HMAC token；session 滑動延長與 90 天上限
+- [x] 預設拒絕、角色 middleware、`ctx.auth`、多租戶 repository 規範；錯誤 middleware 與錯誤碼
 - [ ] 速率限制 middleware（local 放行，假 limiter 整合測試）、`bodyLimit`、安全 header（`secureHeaders`、Vite 外掛產生 `_headers`）
-- [ ] `coach:approve`／`coach:revoke` CLI
+- [x] `coach:approve`／`coach:revoke` CLI
+- [ ] 每次請求的日誌（見 `05-architecture.md`〈B10. 錯誤處理與日誌〉）
 - [ ] 前端：`liff.mock.ts`（B4 列出的方法）、API client（`X-Dev-Now`、401 重新登入（`/auth/*` 不觸發、single-flight、每個 App 生命週期最多 1 次，見 `05-architecture.md`〈B10. 錯誤處理與日誌〉）、5xx 重試、`X-Build-Id` 比對與安全時機重新載入、`vite:preloadError` 重載一次）、登入流程與畫面判斷（`/auth/line` 直接回 session 的情況）、邀請碼先存記憶體並在 `liff.init` 後一次清除網址、切換身分與登出清除本機資料；query key 以身分為前綴
 - [ ] 前端純邏輯單元測試（Vitest）：API client（401 single-flight 與次數上限、重試條件）、台北時間工具（見 `07-test-plan.md`〈前端純邏輯單元測試〉）
 - [ ] CI 首屏大小檢查（首屏 JS ≤ 150 KB gzip、首屏字型 ≤ 150 KB；實測後可調，見 `05-architecture.md`〈B3〉〈CI 與供應鏈〉）
