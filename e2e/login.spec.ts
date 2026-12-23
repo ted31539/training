@@ -197,7 +197,7 @@ test('檔案載入失敗（vite:preloadError）：只重新載入一次', async 
 
 const NEW_BUILD = '20270101000000abcdefg';
 
-/** 讓某個端點的回應看起來來自新版伺服器。 */
+/** 讓回應看起來來自新版伺服器；path 可用萬用字元。 */
 const serveNewBuild = (page: Page, path: string) =>
   page.route(`**${path}`, async (route) => {
     const response = await route.fetch();
@@ -224,13 +224,14 @@ test('切換身分途中伺服器換新版：清單不會消失，選好之後�
   await loginAs(both);
   await page.getByRole('button', { name: '教練 A 的學員' }).click();
   await page.getByRole('link', { name: '我的' }).click();
-  await serveNewBuild(page, '/api/auth/line');
+  await expect(heading(page, '我的')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await serveNewBuild(page, '/api/**');
   await page.getByRole('button', { name: '切換身分' }).click();
   await expect(heading(page, '選擇身分')).toBeVisible();
   await expectNoMore(page, 'load');
   await expect(heading(page, '選擇身分')).toBeVisible();
 
-  await serveNewBuild(page, '/api/auth/select');
   const reloaded = page.waitForEvent('load');
   await page.getByRole('button', { name: '教練', exact: true }).click();
   await reloaded;

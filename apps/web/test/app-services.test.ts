@@ -90,8 +90,11 @@ describe('換版時的重新載入', () => {
     expect(auth.getState().status).toBe('select');
     expect(reload).not.toHaveBeenCalled();
 
+    // 換版後每個端點都回報新的 build id
     fetchMock.mockImplementation(async (url) =>
-      url === '/api/auth/logout' ? new Response(null, { status: 204 }) : respond({ sessionToken: 'chosen', role: 'coach' }),
+      url === '/api/auth/logout'
+        ? new Response(null, { status: 204, headers: { 'X-Build-Id': NEW } })
+        : respond({ sessionToken: 'chosen', role: 'coach' }, { build: NEW }),
     );
     await auth.select(coach as never);
     await settle();
