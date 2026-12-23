@@ -8,12 +8,13 @@ export interface DevUser {
   picture?: string;
 }
 
-/** 登入 fixture 骨架：只寫 localStorage.devUser；實際登入流程在階段 1 驗證。 */
-async function loginAs(page: Page, user: DevUser): Promise<void> {
+/** 以 devUser 的身分開啟 App；之後的登入由前端照正式流程走（見 05-architecture.md〈B4〉〈開發登入〉）。 */
+async function loginAs(page: Page, user: DevUser, path = '/'): Promise<void> {
   await page.addInitScript((value) => window.localStorage.setItem('devUser', value), JSON.stringify(user));
+  await page.goto(path);
 }
 
-export const test = base.extend<{ freshDb: void; loginAs: (user: DevUser) => Promise<void> }>({
+export const test = base.extend<{ freshDb: void; loginAs: (user: DevUser, path?: string) => Promise<void> }>({
   freshDb: [
     async ({}, use) => {
       await resetAndSeed();
@@ -30,7 +31,7 @@ export const test = base.extend<{ freshDb: void; loginAs: (user: DevUser) => Pro
     await use({ 'X-Dev-Now': new Date(E2E_NOW).toISOString() });
   },
   loginAs: async ({ page }, use) => {
-    await use((user) => loginAs(page, user));
+    await use((user, path) => loginAs(page, user, path));
   },
 });
 

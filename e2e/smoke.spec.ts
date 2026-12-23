@@ -1,6 +1,7 @@
+import { SEED_SUBS } from '../scripts/seed/constants.ts';
 import { expect, test } from './fixtures/index.ts';
 
-test('首頁載入', async ({ page }) => {
+test('首頁載入', async ({ page, loginAs }) => {
   const violations: string[] = [];
   await page.exposeFunction('reportCspViolation', (detail: string) => violations.push(detail));
   await page.addInitScript(() => {
@@ -11,9 +12,8 @@ test('首頁載入', async ({ page }) => {
     });
   });
 
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: '教練紀錄' })).toBeVisible();
-  await expect(page.getByText('伺服器連線正常')).toBeVisible();
+  await loginAs({ sub: SEED_SUBS.coachA, name: '教練 A' });
+  await expect(page.getByRole('heading', { name: '今日' })).toBeVisible();
   expect(violations).toEqual([]);
 });
 
