@@ -89,3 +89,86 @@ progress 回傳：
 `?db=1` 並帶 header `X-Health-Token`（等於 Worker secret `HEALTH_TOKEN`）時另查一次資料庫，回應多 `"db": true`。
 
 主要錯誤碼：`UNAUTHENTICATED`（401，`db=1` 但 token 缺少或不符）、`INTERNAL`（500，資料庫連不上，或非 local 環境設了 `AUTH_MODE=dev`；後者所有 `/api/*` 都拒絕）。
+
+### `POST /api/auth/line`（階段 1）
+不需 session。各分支的判斷見 `05-architecture.md`〈B4. 登入與授權〉。
+
+Request（`forceSelect` 可省略；切換身分時帶 `true`）：
+```json
+{ "idToken": "<LINE ID token>", "forceSelect": true }
+```
+開發登入（只限本地）以 `devUser` 取代 `idToken`，`picture` 可省略：
+```json
+{ "devUser": { "sub": "seed-coach-a", "name": "教練 A", "picture": "/e2e-assets/avatar.png" } }
+```
+
+成功 200，直接取得 session（只有一個可用身分，或記住的身分仍可用）：
+```json
+{
+  "sessionToken": "…",
+  "role": "student",
+  "identity": { "type": "student", "studentId": "0193e5a0-0000-7000-8000-000000000002", "coachName": "教練 A" }
+}
+```
+教練身分的 `identity` 為 `{ "type": "coach", "coachId": "…" }`。
+
+成功 200，需要選身分（`lastIdentity` 為記住且仍可用的身分，沒有時為 `null`；`loginTicket` 2 分鐘內有效、只能用一次）：
+```json
+{
+  "identities": [
+    { "type": "coach", "coachId": "0193e5a0-0000-7000-8000-000000000001" },
+    { "type": "student", "studentId": "0193e5a0-0000-7000-8000-000000000002", "coachName": "教練 A" }
+  ],
+  "lastIdentity": null,
+  "loginTicket": "…"
+}
+```
+
+成功 200，沒有可用身分（未核准；有被停用的學員身分）：
+```json
+{ "identities": [], "lastIdentity": null, "lineUserId": "U…" }
+```
+```json
+{ "identities": [], "lastIdentity": null, "blocked": "student_disabled" }
+```
+
+主要錯誤碼：`VALIDATION_ERROR`（400）、`UNAUTHENTICATED`（401，ID token 驗證失敗、開發登入被拒、`BLOCKED_LINE_SUBS` 命中）、`RATE_LIMITED`（429）、`INTERNAL`（500，LINE 沒有回應或故障）。
+
+### `POST /api/auth/select`（階段 1）
+不需 session，憑 `loginTicket`。`identity` 只帶 `type` 與 id，不含 `coachName`。
+
+Request：
+```json
+{ "loginTicket": "…", "identity": { "type": "coach", "coachId": "0193e5a0-0000-7000-8000-000000000001" } }
+```
+
+成功 200：
+```json
+{ "sessionToken": "…", "role": "coach" }
+```
+
+主要錯誤碼：`VALIDATION_ERROR`（400）、`UNAUTHENTICATED`（401，ticket 簽章不符、用過或過期）、`FORBIDDEN_ROLE`（403，不是這個 LINE 帳號目前可用的身分；ticket 仍視為已用過）、`RATE_LIMITED`（429）。
+
+### `POST /api/auth/logout`（階段 1）
+需 session（`Authorization: Bearer <sessionToken>`），沒有 request 內容。只登出這一個 session。
+
+成功 204，沒有內容。
+
+主要錯誤碼：`UNAUTHENTICATED`（401）、`SESSION_EXPIRED`（401）、`RATE_LIMITED`（429）。
+
+### `GET /api/me`（階段 1）
+需 session。
+
+成功 200，教練身分：
+```json
+{
+  "role": "coach",
+  "identity": { "type": "coach", "coachId": "0193e5a0-0000-7000-8000-000000000001" },
+  "lineSubHash": "<LINE sub 的 SHA-256，小寫 hex>",
+  "lineUserId": "U…",
+  "minClientBuild": null
+}
+```
+學員身分的 `identity` 為 `{ "type": "student", "studentId": "…" }`，且沒有 `lineUserId`。`minClientBuild` 有設定時為 `"YYYYMMDDHHmmss"`。
+
+主要錯誤碼：`UNAUTHENTICATED`（401）、`SESSION_EXPIRED`（401，含身分已失效）、`RATE_LIMITED`（429）。
