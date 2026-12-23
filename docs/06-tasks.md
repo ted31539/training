@@ -143,7 +143,8 @@ sandbox 實測紀錄（2026-12-23）：
 Docker socket（2026-12-23 查官方文件）：Linux／WSL2 上 `sandbox.network.allowUnixSockets` 會被忽略，只能用 `allowAllUnixSockets: true`（會一併開放所有 Unix socket，含 Docker 與 WSL interop socket）或把 `docker` 放進 `excludedCommands`；Testcontainers 由 Node 行程連 socket，實測後兩者擇一並與使用者確認。目前 `.claude/settings.json` 兩者都未開。
 
 ### 階段 1：登入與共用元件
-- [ ] 核心測試（另一個只讀 docs 的 session 撰寫並 commit 紅燈，見〈測試先行〉）
+- [x] 核心測試（另一個只讀 docs 的 session 撰寫並 commit 紅燈，見〈測試先行〉）
+  - 2026-12-23：74 條紅燈（`test:` commit `a2703aa`），總代理重跑確認都是功能未實作
 - [ ] 資料表：`line_users`、`coaches`、`students`、`auth_sessions`、`login_tickets`（含複合外鍵與唯一約束）
 - [ ] `POST /auth/line`（LINE 驗證與開發登入）、`/auth/select`（伺服器重新核對身分）、`/auth/logout`、`GET /me`（`lineSubHash`）；HMAC token；session 滑動延長與 90 天上限
 - [ ] 預設拒絕、角色 middleware、`ctx.auth`、多租戶 repository 規範；錯誤 middleware 與錯誤碼

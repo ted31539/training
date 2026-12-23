@@ -62,7 +62,11 @@
 | `inviteResult`（不是 HTTP 錯誤，放在 `/auth/line` 的 200 回應） | `bound`、`already_bound`、`INVITE_INVALID`（不存在或格式錯）、`INVITE_EXPIRED`、`INVITE_USED`、`INVITE_REVOKED`、`INVITE_STUDENT_DISABLED`（學員已停用；停用時撤銷的邀請也回這個）、`STUDENT_BOUND_TO_OTHER`（此學員已由其他 LINE 綁定）、`LINE_ALREADY_BOUND`（此 LINE 已綁定同教練其他學員） |
 | `syncResult`（不是 HTTP 錯誤，放在 `POST /coach/sync` 200 回應的每一筆） | `applied`、`ignored`（附伺服器目前的實體）、`dropped`、`rejected`（附 `code`：`VALIDATION_ERROR`、`NOT_FOUND`、`CONFLICT`、`MUTATION_VERSION_UNSUPPORTED`）；定義見 `05-architecture.md`〈B8. 斷線同步〉〈逐筆結果〉 |
 
-- `BLOCKED_LINE_SUBS` 命中與開發登入被拒（非 local、Host 不符）一律回 401 `UNAUTHENTICATED`；前端對 `/auth/*` 的 401 不自動重新登入（見 `05-architecture.md`〈B10. 錯誤處理與日誌〉）
+- 401 的分法（2026-12-23 使用者決定）：
+  - `UNAUTHENTICATED`：沒帶 token、token 或 login ticket 簽章不符、login ticket 已用過或過期、LINE ID token 驗證失敗
+  - `SESSION_EXPIRED`：session token 簽章正確，但 session 已過期、已登出或撤銷，或其身分已失效（教練取消資格、學員停用、解除綁定或改綁）
+- `POST /auth/logout` 成功回 204，沒有內容
+- `BLOCKED_LINE_SUBS` 命中與開發登入被拒（`AUTH_MODE` 不是 `dev`、Host 不符）一律回 401 `UNAUTHENTICATED`；非 local 環境誤設 `AUTH_MODE=dev` 時，所有 `/api/*` 先回 500 `INTERNAL`；前端對 `/auth/*` 的 401 不自動重新登入（見 `05-architecture.md`〈B10. 錯誤處理與日誌〉）
 - `MUTATION_VERSION_UNSUPPORTED`（2026-12-22 新增，只用於 `syncResult` 的 `rejected`）：mutation 的 `v` 比伺服器支援的前一版更舊；前端保留該筆、不自動捨棄（見 `05-architecture.md`〈B8. 斷線同步〉〈版本〉）
 - 40P01／40001（deadlock、serialization failure）伺服器自動重試 1 次，仍失敗回 409 `CONFLICT`，不另設錯誤碼
 

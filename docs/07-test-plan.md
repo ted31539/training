@@ -21,9 +21,9 @@ C7  Given 紀錄頁已開啟且斷線        When 新增 3 組
 
 | # | 代號 | Given | When | Then | 測試檔 | 階段 |
 |---|---|---|---|---|---|---|
-| C1 | `C1-1` | 已核准教練的 LINE 帳號 | 開啟 App 登入 | 進入教練端首頁分頁，之後再開自動進入 | `apps/api/test/auth.test.ts`、`e2e/login.spec.ts` | 1 |
+| C1 | `C1-1` | 已核准教練的 LINE 帳號 | 開啟 App 登入 | 進入教練端首頁分頁，之後再開自動進入 | `apps/api/test/auth.db.test.ts`、`e2e/login.spec.ts` | 1 |
 | C1 | `C1-2` | 未核准的 LINE 帳號、沒帶邀請碼 | 登入 | 顯示未核准畫面與 LINE 識別碼，可複製 | `e2e/login.spec.ts` | 1 |
-| C1 | `C1-3` | 同時是教練與某教練學員的帳號 | 登入、選「學員」，再重開 | 第二次自動進入學員身分；從「我的」切換身分時一定顯示清單 | `apps/api/test/auth-select.test.ts`、`e2e/login.spec.ts` | 1 |
+| C1 | `C1-3` | 同時是教練與某教練學員的帳號 | 登入、選「學員」，再重開 | 第二次自動進入學員身分；從「我的」切換身分時一定顯示清單 | `apps/api/test/auth-select.db.test.ts`、`e2e/login.spec.ts` | 1 |
 | C2 | `C2-1` | 教練 A 有學員小明 | 新增學員小華、改小明的姓名、停用小明 | 列表有小華；小明顯示新姓名與停用灰色 | `apps/api/test/students.test.ts`、`e2e/students.spec.ts` | 2 |
 | C2 | `C2-2` | 小明下週有 2 堂已預約 | 停用小明 | 提示「未來已排 2 堂」，課堂保留 | `apps/api/test/students.test.ts` | 3 |
 | C2 | `C2-3` | 小明已綁定、LINE 有大頭貼；小華未綁定 | 開學員列表與小明詳細 | 小明顯示大頭貼，小華顯示「華」；大頭貼載入失敗時改顯示姓名第一個字 | `e2e/students.spec.ts` | 2 |
@@ -73,13 +73,13 @@ A7 原有範例的代號與測試檔（代號接在上表同一需求編號之�
 | `C15-4` | 同一堂改成各扣，兩人都完成 → 各扣個人方案 1 堂，共用不變 | `packages/shared/rules/allocate.test.ts` | 3 |
 | `C8-2` | 上次 80kg×5 ×3，複製上一次、第 1 組按「+」、刪除第 3 組 → 82.5kg×5、80kg×5 兩組 | `e2e/record.spec.ts` | 4 |
 | `C7-3` | 斷線時新增 3 組 → 立即顯示、「待同步 3 筆」；恢復後自動上傳，無重複 | `e2e/offline.spec.ts` | 6 |
-| `ISO-1` | 教練 A 查看教練 B 的學員 → 找不到 | `apps/api/test/tenancy.test.ts`（每加一種資源補一條） | 1 起 |
-| `ISO-2` | 學員使用教練功能 → 被拒絕 | `apps/api/test/tenancy.test.ts` | 1 起 |
+| `ISO-1` | 教練 A 查看教練 B 的學員 → 找不到 | `apps/api/test/tenancy.db.test.ts`（每加一種資源補一條） | 1 起 |
+| `ISO-2` | 學員使用教練功能 → 被拒絕 | `apps/api/test/tenancy.db.test.ts` | 1 起 |
 
 ## P2. 測試要求
 - 扣堂（A5.4）單元測試：多方案、欠堂、撤銷、請假扣／不扣、刪除方案、各扣／合扣、合扣部分請假（不同操作順序結果相同）、仍有已預約時、改扣法、override 的允許與重設、補登順延
 - 學員端資料範圍（Vitest 整合測試）：每個 `/student/*` 回應中不得出現私人備註、可預約時間、學員組名稱、`avatarUrl`、`lineUserId`，也不得出現同堂其他學員的 id 或姓名（以種子資料的特殊字串在整份回應中搜尋，必須找不到；學員身分的 `GET /me`、`POST /auth/line`、`POST /auth/select` 回應也納入，不得出現 `lineUserId`、學員組名稱）；階段 1～2 只測 `/me`、`/auth/*` 的學員身分回應，各學員端端點在其實作階段（階段 7）加入
-- 身分選擇：用 A 的 ticket 選 B 教練身分、選他人學員身分，都回 403；`/auth/line` 直接回 session：只有一個身分、已記住身分 → 回 `sessionToken`；記住的身分已失效（學員停用、教練取消資格）→ 不發 session，改回選擇清單或對應畫面；帶 `forceSelect:true` → 一律回選擇清單
+- 身分選擇：用 A 的 ticket 選 B 教練身分、選他人學員身分，都回 403；`/auth/line` 直接回 session：只有一個身分、已記住身分 → 回 `sessionToken`；記住的身分已失效（學員停用、教練取消資格）→ 剩一個可用身分時直接回該身分的 `sessionToken`，剩多個時回選擇清單，沒有時回對應畫面；帶 `forceSelect:true` → 一律回選擇清單
 - 欄位白名單：PATCH 夾帶受保護欄位 → 400；sync 改父鍵 → `dropped`；超過大小上限 → 400／413
 - 測試後門：`APP_ENV` 為 `production`／`staging`／缺少時，`devUser` 一律拒絕、`X-Dev-Now` 一律忽略
 - 學員之間：`GET /student/logs/:bookingId` 取同教練另一位學員的、已取消的、`booked` 狀態的預約，都回 404；學員端回應不含 `price_twd`
