@@ -4,3 +4,7 @@ export type ErrorCode = 'UNAUTHENTICATED' | 'NOT_FOUND' | 'INTERNAL';
 export function errorBody(code: ErrorCode, message: string, details?: Record<string, unknown>) {
   return { error: { code, message, ...(details && { details }) } };
 }
+
+export function fromDbError(error: unknown): { status: number; code: string } | undefined {
+  throw new Error('未實作', { cause: error });
+}

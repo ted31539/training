@@ -16,3 +16,11 @@ export async function withDb<T>(c: Context<AppContext>, run: (db: NodePgDatabase
     c.executionCtx.waitUntil(client.end());
   }
 }
+
+type Transaction = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
+
+export async function transact<T>(db: NodePgDatabase, run: (tx: Transaction) => Promise<T>): Promise<T> {
+  void db;
+  void run;
+  throw new Error('未實作');
+}
