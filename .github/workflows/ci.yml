@@ -1,3 +1,4 @@
+# Runs the checks required to merge into main
 name: CI
 
 on:
