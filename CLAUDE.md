@@ -10,8 +10,14 @@ pnpm monorepo（`apps/web`、`apps/api`、`packages/shared`）；React + Vite + 
 |---|---|
 | `pnpm install` | 安裝 |
 | `pnpm dev` | `wrangler dev`＋Vite（本地，`AUTH_MODE=dev`） |
-| `pnpm test` | Vitest 單元／整合測試 |
-| `pnpm e2e` | Playwright |
+| `pnpm lint` | ESLint＋workflow 規則檢查 |
+| `pnpm typecheck` | `wrangler types`＋各套件 `tsc` |
+| `pnpm test:unit` | Vitest 單元測試（不需 Docker，sandbox 內可跑） |
+| `pnpm test` | Vitest 單元／整合測試（單獨一行執行，sandbox 外） |
+| `pnpm exec vitest run <路徑>` | 只跑單一測試檔 |
+| `pnpm e2e` | Playwright（單獨一行執行，sandbox 外；`pnpm e2e <spec>` 只跑單一檔） |
+| `pnpm check:tests [base]` | 列出 `<base>..HEAD`（預設 `HEAD~1`）被刪除的斷言與新增的 `.skip`／`.only` |
+| `pnpm check:acceptance <N>` | 列出階段 ≤ N 但找不到測試的驗收代號 |
 | `pnpm db:migrate` | 本地 migration（經 `scripts/with-db.ts`） |
 | `pnpm logs` | `wrangler tail` |
 | `pnpm types` | `wrangler types` |
@@ -20,6 +26,15 @@ pnpm monorepo（`apps/web`、`apps/api`、`packages/shared`）；React + Vite + 
 | deploy | 只由 CI 執行，不提供本機部署指令 |
 
 ## 規範
+驗證（2026-12-23 使用者核准）：
+- 完成條件、派工與回報格式見 `docs/06-tasks.md`〈P1. 開發階段〉〈每階段完成條件〉〈派工與回報規則〉；回報附指令原始輸出末段與 exit code，沒跑的寫原因
+- 業務規則、API 端點、斷線同步先寫失敗測試並單獨 commit（見 `docs/06-tasks.md`〈各階段任務〉〈測試先行〉）
+- 不得刪除測試、不得加 `.skip`／`.only`／`.todo`／`.fixme`、不得放寬斷言（例：`toBe(4)` 改 `toBeGreaterThan(0)`）、不得寫死值只為讓測試通過；認為測試錯了就停下來回報原因；經使用者確認的規格變更造成的測試修改，在回報逐條列出並引用改過的 docs 章節
+- 測試標題以 `07-test-plan.md`〈各 Must 驗收條件〉的代號開頭（例：`C1-3 …`）
+- 實作 commit 不得同時改 `docs/02`、`03`、`04`、`07`；規格修改另外 commit（`docs:` 開頭）並在回報列出
+- 改到畫面就要新增或更新 Playwright 測試，完成前跑 `pnpm e2e`
+
+其他：
 - 依路由前綴授權
 - `coachId` 只取自 `ctx.auth`，repository 第一個參數是 coachId
 - 子表用複合外鍵
@@ -31,7 +46,6 @@ pnpm monorepo（`apps/web`、`apps/api`、`packages/shared`）；React + Vite + 
 - 新增文件與功能編號都接在最後一號，不重新編號
 - 標〔草案〕〔待討論〕〔待決定〕的章節，開發前先與使用者確認並更新文件
 - 階段 4 結束時停下，主動提出階段 5（部署）的討論
-- 改到畫面就要新增或更新 Playwright 測試，完成前跑 `pnpm e2e`
 
 ## 不做
 - v1 不做的功能

@@ -73,3 +73,15 @@ progress 回傳：
 
 ## 端點範例
 （各階段實作端點時補上；每個端點一個小節：request JSON、成功 response JSON、主要錯誤碼。）
+
+### `GET /api/healthz`（階段 0）
+不需 session。所有 `/api/*` 回應（含錯誤）都帶 header `X-Build-Id`（本地為 `dev`）。
+
+成功 200（`APP_ENV=local`；其他環境只回 `{ "ok": true }`）：
+```json
+{ "ok": true, "authMode": "dev", "varsProfile": "dev" }
+```
+
+`?db=1` 並帶 header `X-Health-Token`（等於 Worker secret `HEALTH_TOKEN`）時另查一次資料庫，回應多 `"db": true`。
+
+主要錯誤碼：`UNAUTHENTICATED`（401，`db=1` 但 token 缺少或不符）、`INTERNAL`（500，資料庫連不上，或非 local 環境設了 `AUTH_MODE=dev`；後者所有 `/api/*` 都拒絕）。

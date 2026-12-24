@@ -1,0 +1,18 @@
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Context } from 'hono';
+import pg from 'pg';
+import type { AppContext } from '../types.ts';
+
+/**
+ * 每個請求開一條連線（Workers 不可跨請求共用 I/O 物件，所以沒有全域 Pool），
+ * 用完由 waitUntil 關閉，不拖慢回應。連線池由 Hyperdrive 負責。
+ */
+export async function withDb<T>(c: Context<AppContext>, run: (db: NodePgDatabase) => Promise<T>): Promise<T> {
+  const client = new pg.Client({ connectionString: c.env.HYPERDRIVE.connectionString });
+  try {
+    await client.connect();
+    return await run(drizzle(client));
+  } finally {
+    c.executionCtx.waitUntil(client.end());
+  }
+}
